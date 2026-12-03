@@ -29,6 +29,32 @@
 
 ---
 
+## In English
+
+**9rain** is an offline, rule-based cleaner for AI-generated Chinese academic `.docx` files.
+Drop in a draft and it (1) strips formatting leakage — Markdown residue, zero-width
+characters, soft line breaks posing as paragraphs, duplicated punctuation — and
+(2) rewrites body prose to break the tells that make text read as machine-written:
+near-uniform sentence length, stacked written connectives, formulaic openers
+("综上所述", "值得注意的是") and template frames ("not only … but also").
+
+The result is emitted as **Word tracked changes** (`w:ins` / `w:del`), so every edit can be
+accepted or rejected one by one in Word or WPS.
+
+- **No network, no LLM, no API key.** Pure Python rules; nothing leaves the machine.
+- **Structure-preserving.** Headings, citations, captions, bibliography entries, tables,
+  images and OMML formulas are never rewritten. A verification pass compares citation and
+  figure numbering before and after, and refuses to write the file if anything drifted.
+- **Ships as one Windows package** (PyInstaller onedir, ~33 MB, no installer).
+
+Built for Chinese theses and course papers, where the formatting damage from
+copy-pasting out of a chat window is as much of a problem as the prose itself.
+
+`Keywords: de-AI-flavor · AI text humanizer · Chinese academic writing · docx cleanup ·
+track changes · OOXML · offline · no-LLM · text naturalization`
+
+---
+
 ## 为什么不是"同义词替换"
 
 市面上多数"降 AI 味"工具在做同义换词。那会让文本**更假**——因为 AI 味的根源不是词汇，而是结构（有人把它叫"语言指纹 / linguistic fingerprinting"）：
