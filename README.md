@@ -17,6 +17,8 @@
 
 ![9rain 界面](docs/screenshot.png)
 
+![处理结果](docs/result.png)
+
 > [!WARNING]
 > **请对内容原创性负责。**
 > 9rain 只做**格式规范化**与**写作自然度调整**，不承诺、也不试图规避任何查重或 AIGC 检测。
