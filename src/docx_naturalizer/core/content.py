@@ -98,12 +98,18 @@ _VERB_START = re.compile(
 )
 _PREP_HEAD = re.compile(r"(通过|根据|基于|对于|关于|针对|随着)[^，。]{0,40}$")
 
+# "研究结果表明"/"数据显示" must be followed by its content in the same
+# sentence — cutting there yields "…研究结果表明。" which is not a sentence.
+_LEAD_IN_END = re.compile(r"(表明|显示|发现|指出|说明|证明|认为|提出|强调|证实|揭示|看出|可见)$")
+
 
 def _split_at(seam: str, sentence: str) -> tuple[str, str] | None:
     idx = sentence.find(seam)
     if idx <= 8 or idx >= len(sentence) - 8:
         return None
     head = sentence[:idx]
+    if _LEAD_IN_END.search(head):
+        return None
     rest = sentence[idx + len(seam):]
     # Keep a leading connective with the *tail*: turning "A，因此B" into "A。B。"
     # silently deletes the causal link, while "A。因此B。" preserves it.
@@ -130,6 +136,9 @@ def _comma_fallback(sentence: str, max_len: int) -> tuple[str, str] | None:
             continue
         # Don't dangle a prepositional phrase: "通过对…的梳理与对比。" is not a sentence.
         if _VERB_START.match(tail) and _PREP_HEAD.search(head):
+            continue
+        # Don't orphan a lead-in such as "研究结果表明".
+        if _LEAD_IN_END.search(head):
             continue
         distance = abs(idx - midpoint)
         if distance < best_distance:
