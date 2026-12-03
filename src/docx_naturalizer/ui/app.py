@@ -34,6 +34,14 @@ DEFAULT_BG = os.path.join(WEB, "assets", "bg-default.jpg")
 _MAX_BG_BYTES = 12 * 1024 * 1024
 _bg_cache: dict[str, str | None] = {}
 
+# pywebview walks every attribute of the js_api object when it injects the
+# bridge, recursing into any non-callable with a __module__.  Keeping a
+# ``webview.Window`` on the Api instance therefore sends it into the whole
+# WinForms object graph (AccessibilityObject.Bounds.Empty.Empty… until the
+# recursion limit) and freezes startup for tens of seconds.  The window lives
+# in a module global instead, and Api only exposes plain data + methods.
+_WINDOW: "webview.Window | None" = None
+
 
 def _to_data_uri(path: str | None) -> str | None:
     """Read an image and return a data URI, or None when unusable."""
@@ -84,7 +92,8 @@ def _read_index() -> str:
 
 class Api:
     def __init__(self, initial_path: str | None = None) -> None:
-        self.window: webview.Window | None = None
+        # Only plain data here: anything reachable from this object is walked
+        # by pywebview when the bridge is injected.
         self.initial_path = initial_path
 
     # -- helpers ----------------------------------------------------------
@@ -93,6 +102,12 @@ class Api:
 
     def _err(self, message: str):
         return {"ok": False, "error": message}
+
+    @staticmethod
+    def _window() -> "webview.Window":
+        if _WINDOW is None:
+            raise RuntimeError("窗口尚未就绪")
+        return _WINDOW
 
     # -- exposed to JS ----------------------------------------------------
     def initial(self):
@@ -110,7 +125,7 @@ class Api:
 
     def pick(self):
         try:
-            result = self.window.create_file_dialog(
+            result = self._window().create_file_dialog(
                 webview.OPEN_DIALOG,
                 allow_multiple=False,
                 file_types=("Word 文档 (*.docx)", "所有文件 (*.*)"),
@@ -167,7 +182,7 @@ class Api:
     # -- background -------------------------------------------------------
     def pick_background(self):
         try:
-            result = self.window.create_file_dialog(
+            result = self._window().create_file_dialog(
                 webview.OPEN_DIALOG,
                 allow_multiple=False,
                 file_types=("图片 (*.jpg;*.jpeg;*.png;*.webp;*.bmp)", "所有文件 (*.*)"),
@@ -201,6 +216,12 @@ def _find_docx_argv(argv: list[str]) -> str | None:
     return None
 
 
+def bind_window(window: "webview.Window") -> None:
+    """Attach the live window without exposing it to pywebview's JS bridge walk."""
+    global _WINDOW
+    _WINDOW = window
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(argv if argv is not None else sys.argv)
     api = Api(_find_docx_argv(argv))
@@ -213,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         min_size=(880, 640),
         background_color="#f6f7f9",
     )
-    api.window = window
+    bind_window(window)
 
     def bind_drop():
         try:

@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 
 import webview  # noqa: E402
 
-from docx_naturalizer.ui.app import Api, _read_index  # noqa: E402
+from docx_naturalizer.ui.app import Api, _read_index, bind_window  # noqa: E402
 
 RESULT: dict = {"ready": False, "title": "", "bridge": False, "error": ""}
 
@@ -31,7 +31,7 @@ def main() -> int:
         width=1020,
         height=780,
     )
-    api.window = window
+    bind_window(window)
 
     def probe():
         # Runs on the GUI thread once the window exists.

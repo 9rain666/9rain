@@ -19,7 +19,7 @@ import webview  # noqa: E402
 
 from docx_naturalizer.cli import _content_for  # noqa: E402
 from docx_naturalizer.core.pipeline import Options, process  # noqa: E402
-from docx_naturalizer.ui.app import Api, _read_index  # noqa: E402
+from docx_naturalizer.ui.app import Api, _read_index, bind_window  # noqa: E402
 
 TARGET = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "samples/lab-report.docx")
 LEVEL = sys.argv[2] if len(sys.argv) > 2 else "standard"
@@ -34,7 +34,7 @@ def main() -> int:
         width=1020,
         height=780,
     )
-    api.window = window
+    bind_window(window)
 
     def drive():
         # Wait for the page script to be live.
