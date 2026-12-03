@@ -89,22 +89,32 @@ _MID_FILLERS = (
     re.compile(r"，(?:众所周知|毋庸置疑)[，,]"),
 )
 
+# A fallback split is only safe when the tail reads as a new sentence.  These
+# catch the classic failure: cutting right after a prepositional phrase
+# ("通过对…的对比" + "确定了…") leaves the head dangling.
+_VERB_START = re.compile(
+    r"^(确定|提出|设计|构建|采用|实现|验证|分析|研究|发现|表明|显示|证明|说明|"
+    r"导致|使得|提高|降低|提升|减少|增加|形成|完成|得到|取得)"
+)
+_PREP_HEAD = re.compile(r"(通过|根据|基于|对于|关于|针对|随着)[^，。]{0,40}$")
+
 
 def _split_at(seam: str, sentence: str) -> tuple[str, str] | None:
     idx = sentence.find(seam)
     if idx <= 8 or idx >= len(sentence) - 8:
         return None
     head = sentence[:idx]
-    tail = sentence[idx + len(seam):]
-    # The seam always becomes an end-of-sentence mark, otherwise re-joining the
-    # two halves reproduces the original string and the rewrite is a no-op.
-    head += "。" if seam != "；" else "。"
+    rest = sentence[idx + len(seam):]
+    # Keep a leading connective with the *tail*: turning "A，因此B" into "A。B。"
+    # silently deletes the causal link, while "A。因此B。" preserves it.
+    tail = (seam[1:] if seam.startswith("，") else "") + rest
+    head += "。"
     return head, tail
 
 
 def _comma_fallback(sentence: str, max_len: int) -> tuple[str, str] | None:
     """When no connective seam exists, cut at the comma closest to the midpoint."""
-    if len(sentence) <= max_len * 1.5:
+    if len(sentence) <= max_len * 1.8:
         return None
     midpoint = len(sentence) / 2
     best: tuple[str, str] | None = None
@@ -113,14 +123,18 @@ def _comma_fallback(sentence: str, max_len: int) -> tuple[str, str] | None:
         idx = match.start()
         if idx <= 8 or idx >= len(sentence) - 8:
             continue
+        head = sentence[:idx]
         tail = sentence[idx + 1:]
         # Don't split right before a possessive/"的" continuation.
         if tail.startswith(("的", "地", "得")):
             continue
+        # Don't dangle a prepositional phrase: "通过对…的梳理与对比。" is not a sentence.
+        if _VERB_START.match(tail) and _PREP_HEAD.search(head):
+            continue
         distance = abs(idx - midpoint)
         if distance < best_distance:
             best_distance = distance
-            best = (sentence[:idx] + "。", tail)
+            best = (head + "。", tail)
     return best if best_distance < len(sentence) * 0.3 else None
 
 

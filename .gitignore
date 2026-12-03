@@ -32,3 +32,4 @@ desktop.ini
 .vscode/
 
 *.log
+samples/*-out.docx
