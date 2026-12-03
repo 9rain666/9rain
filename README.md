@@ -72,7 +72,7 @@
 ### 从源码运行
 
 ```bash
-git clone https://github.com/<your-name>/9rain.git
+git clone https://github.com/9rain666/9rain.git
 cd 9rain
 uv sync --all-extras
 uv run python -m docx_naturalizer
