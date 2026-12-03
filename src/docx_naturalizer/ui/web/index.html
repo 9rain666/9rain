@@ -78,6 +78,11 @@
   }
   section.panel.hidden{display:none}
   h2{font-size:14px; margin:0 0 12px; color:var(--muted); font-weight:600; letter-spacing:.3px}
+  .hint{
+    margin:-4px 0 12px; padding:9px 12px; border-radius:9px; font-size:13px;
+    background:rgba(234,240,255,.85); border:1px solid rgba(198,214,250,.9); color:#2b4680;
+  }
+  .hint.warn-hint{background:rgba(255,248,230,.9); border-color:#f0d9a4; color:#7a5a12}
 
   .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px}
   .stat{border:1px solid var(--line); border-radius:10px; padding:11px 13px; background:rgba(255,255,255,.55)}
@@ -160,10 +165,12 @@
 
   <section class="panel hidden" id="resultPanel">
     <h2>处理结果</h2>
+    <div class="hint" id="modeHint"></div>
     <div class="stats" id="resultStats"></div>
     <div class="row">
       <button class="ghost" id="openOut">打开输出文件</button>
       <button class="ghost" id="revealOut">在文件夹中显示</button>
+      <button class="ghost" id="makeClean">生成干净版</button>
       <button class="ghost" id="toPdf">导出 PDF</button>
       <span class="muted" id="pdfNote"></span>
     </div>
@@ -249,6 +256,19 @@ async function run() {
 function renderResult(report) {
   state.output = report.output;
   show($("#resultPanel"));
+
+  const mode = report.mode || "revision";
+  const hint = $("#modeHint");
+  if (mode === "clean") {
+    hint.className = "hint";
+    hint.innerHTML = "已生成<b>干净版</b>：没有任何修订标记，打开就是最终效果，改错了无法退回。";
+  } else {
+    hint.className = "hint warn-hint";
+    hint.innerHTML =
+      "已生成<b>修订稿</b>：红色下划线是修订标记，不是字体颜色。" +
+      "在 Word / WPS 里点「审阅 → 接受 → 接受所有修订」即为定稿；逐条确认则用「接受 / 拒绝」。";
+  }
+
   const hb = report.health.before, ha = report.health.after, f = report.format || {};
   const delta = (a, b, goodUp) => {
     const d = b - a;
@@ -316,6 +336,35 @@ $("#toPdf").addEventListener("click", async () => {
 $("#bgPick").addEventListener("click", pickBg);
 $("#bgDefault").addEventListener("click", () => setBg("default"));
 $("#bgNone").addEventListener("click", () => setBg("none"));
+
+$("#makeClean").addEventListener("click", async () => {
+  if (!state.path) return;
+  const btn = $("#makeClean");
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "生成中…";
+  try {
+    const res = await window.pywebview.api.run(
+      state.path, "clean", $("#level").value, null, false
+    );
+    if (!res.ok) {
+      $("#pdfNote").textContent = res.error ? res.error.split("\n")[0] : "生成失败";
+      return;
+    }
+    state.output = res.output;
+    const hint = $("#modeHint");
+    hint.className = "hint";
+    hint.innerHTML =
+      "已切换到<b>干净版</b>：没有修订标记，打开即为最终效果。" +
+      "下面的「打开输出文件 / 导出 PDF」现在作用于这份。";
+    $("#pdfNote").textContent = `干净版：${res.output}`;
+  } catch (e) {
+    $("#pdfNote").textContent = String(e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = original;
+  }
+});
 
 window.addEventListener("pywebviewready", async () => {
   const init = await window.pywebview.api.initial();

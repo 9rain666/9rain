@@ -128,11 +128,14 @@ class Api:
         except Exception as exc:  # noqa: BLE001
             return self._err(str(exc))
 
-    def run(self, path: str, mode: str = "revision", level: str = "standard", out: str | None = None):
+    def run(self, path: str, mode: str = "revision", level: str = "standard", out: str | None = None, remember: bool = True):
         try:
             from ..cli import _content_for  # reuse the CLI's level presets
 
-            settings.update(level=level, mode=mode)
+            # "生成干净版" reuses this endpoint but must not flip the user's
+            # saved default from revision to clean.
+            if remember:
+                settings.update(level=level, mode=mode)
             opts = Options(mode=mode, content=_content_for(level))
             result = process(path, out, opts)
             return self._ok(report=result.report, output=result.output_path)
