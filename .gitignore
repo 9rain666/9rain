@@ -1,0 +1,34 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# PyInstaller build artefacts (keep the spec + scripts, ignore everything heavy)
+build/dist/
+build/work/
+build/probe/
+build/openxml/
+build/shots/
+*.spec.bak
+
+# Generated test output
+samples/out/
+samples/out*.docx
+samples/out*.pdf
+samples/accepted.docx
+samples/report.json
+samples/tiny.png
+*.bak
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.idea/
+.vscode/
+
+*.log

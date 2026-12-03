@@ -1,0 +1,196 @@
+<div align="center">
+
+# 9rain
+
+**把 AI 生成的论文草稿，变成格式干净、读起来像人写的 `.docx`**
+
+离线运行 · 纯规则引擎 · 修订模式 · 不依赖 Word
+
+[![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-lightgrey.svg)](#)
+[![Offline](https://img.shields.io/badge/Network-none-success.svg)](#)
+
+[快速开始](#快速开始) · [它能做什么](#它能做什么) · [工作流](#工作流) · [已知限制](#已知限制) · [开发](#开发)
+
+</div>
+
+![9rain 界面](docs/screenshot.png)
+
+> [!WARNING]
+> **请对内容原创性负责。**
+> 9rain 只做**格式规范化**与**写作自然度调整**，不承诺、也不试图规避任何查重或 AIGC 检测。
+> 改写结果以 Word 修订标记给出，请逐段确认后再接受。请遵守你所在学校与机构的学术规范，自行承担使用后果。
+
+---
+
+## 为什么不是"同义词替换"
+
+市面上多数"降 AI 味"工具在做同义换词。那会让文本**更假**——因为 AI 味的根源不是词汇，而是结构：
+
+- **句长太均匀**：人写议论文的句子长短起伏大，模型输出往往句句 25–35 字；
+- **书面语连接词堆叠**：首先 / 其次 / 最后 / 综上所述 / 值得注意的是 / 不难发现；
+- **模板化框架句**：不仅…而且… / 不是…而是…；
+- **排版泄漏**：`**`、`###`、`- ` 这些 Markdown 符号，软换行当段落，空段落洪泛，零宽字符。
+
+9rain 对这几类问题做**可解释的结构手术**，每一处改动都能在报告里看到规则名。在一份 14 段的测试文档上：句长变异系数 `0.359 → 0.418`，连接词密度 `20.1 → 7.44` 每千字。
+
+---
+
+## 它能做什么
+
+| 层 | 做什么 | 留修订标记？ |
+|---|---|---|
+| **格式层** | 剥离 Markdown（`**`、`###`、`-`、`[文字](url)`、表格管道符）、删除零宽/不可见字符、合并软换行、归一全角空格与重复标点、清理段首尾空白 | 否（静默修复） |
+| **分类层** | 识别 12 类段落：标题 / 正文 / 图注 / 参考文献 / 公式 / 目录域 / 含域代码 / 含图片 / 空段 … | — |
+| **内容层** | 删除段首套话、精简冗余连接词、在安全接缝处拆长句、可选合并短句 | **是** |
+| **校验层** | 引用编号集合、图表编号、超链接数、图片数、表格数、公式数、段落数、字数（±15%）；任一不符 → **拒绝写出** | — |
+| **输出** | 修订模式 / 直接改写 / 只体检 | — |
+| **PDF** | 三级降级：Word COM → LibreOffice → Edge headless | — |
+
+### 永远不改写的东西
+
+标题层级、目录（TOC 域）、参考文献条目、图注表注、含 OMML 公式的段落、含图片的段落、含域代码（Zotero / EndNote 交叉引用）的段落、表格内容、页眉页脚、脚注。
+
+这不是保守，是刻意：**改错一个参考文献编号的代价，远大于少改一段。**
+
+---
+
+## 快速开始
+
+### 下载即用（推荐给普通用户）
+
+1. 到 [Releases](../../releases) 下载 `9rain-v0.1.0-win64.zip`
+2. 解压到任意目录（**不要只拷 exe**，它依赖同目录的 `_internal`）
+3. 双击 `9rain.exe`
+
+> 未签名 exe 首次运行可能被 SmartScreen 拦一下 → 「更多信息」→「仍要运行」。
+> 杀毒软件偶发误报 `Wacatac` 是 PyInstaller 的启发式误报，可附源码自查。
+
+### 从源码运行
+
+```bash
+git clone https://github.com/<your-name>/9rain.git
+cd 9rain
+uv sync --all-extras
+uv run python -m docx_naturalizer
+```
+
+需要 Python 3.12。用 [uv](https://github.com/astral-sh/uv) 可以免装系统 Python。
+
+---
+
+## 用法
+
+### 图形界面
+
+三种入口：**点击选择文件** / **拖进窗口** / **把 `.docx` 拖到 exe 图标上**。
+
+界面会先给一份**体检报告**（不写文件），再让你决定是否改写。右上角可以**更换背景图**（自定义图片会记住，存在 `%APPDATA%\9rain\settings.json`）。
+
+### 命令行
+
+```bash
+# 只体检，不写文件
+uv run docx-nat samples/hell.docx --mode report
+
+# 修订模式（默认）
+uv run docx-nat samples/hell.docx -o out.docx
+
+# 直接改写，不留标记
+uv run docx-nat samples/hell.docx -o clean.docx --mode clean
+
+# 只清格式，不动内容
+uv run docx-nat samples/hell.docx --no-rewrite
+
+# 保守 / 激进
+uv run docx-nat samples/hell.docx --level conservative
+uv run docx-nat samples/hell.docx --level aggressive
+```
+
+---
+
+## 工作流
+
+```
+拖入 .docx
+  ↓ ① 分类层：给每个段落打类型标签
+  ↓ ② 格式层：只做零语义风险的字符级清理
+  ↓ ③ 内容层：只对"正文段"做结构手术
+  ↓ ④ 校验层：引用/图表/公式/字数 一致性 diff，不一致就回滚
+  ↓ ⑤ 输出：修订模式 docx（可逐段接受/拒绝）
+```
+
+---
+
+## 已知限制
+
+1. **不改写含图片 / 公式 / 域代码的段落**。这些段落只做格式层清理。
+2. **不做段落合并或拆分**。段落数前后必须一致（校验层强制）。合并会破坏 `pPr` 语义、图注归属和编号。
+3. **脚注内容不处理**，只校验数量。
+4. **PDF 的浏览器兜底会丢**页眉页脚、分栏、文本框、复杂表格边框；UI 会显示实际使用的引擎。
+5. **规则引擎不引入新信息**，改写"稳"但不"活"。更强的改写需要本地小模型，那会带来幻觉与术语漂移，本版刻意不做。
+6. **不承诺任何检测结果。**
+
+---
+
+## 开发
+
+```bash
+uv sync --all-extras
+uv run pytest tests -q
+uv run python -m docx_naturalizer        # GUI
+uv run python -m docx_naturalizer --selftest
+```
+
+打包（Windows）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build\build.ps1
+```
+
+脚本会依次执行 `uv sync` → `pytest` → `pyinstaller` → 体积统计 → `--selftest`，任何一步失败即中止。
+
+> `--collect-data python-docx` 不是玄学：`python-docx` 自带 `templates/default.docx`，缺了它 `Document()` 直接抛异常。spec 里用 `collect_data_files('docx')` 处理，自检里专门调了一次 `Document()` 来证明没漏。
+
+### 项目结构
+
+```
+src/docx_naturalizer/
+├── core/                # 纯函数，零 GUI 依赖
+│   ├── package.py       # OPC/zip：只重写改过的 part，其余字节原样复制
+│   ├── model.py         # 段落 → 原子（text/image/hyperlink/math/field）→ 可改写文本块
+│   ├── classify.py      # 12 类段落判定
+│   ├── format.py        # R 系列清洗规则（幂等）
+│   ├── content.py       # C 系列改写规则（确定性）
+│   ├── revision.py      # w:ins/w:del 写入
+│   ├── verify.py        # 不变量快照与 diff
+│   ├── pdf.py           # 三级降级
+│   └── html_render.py   # docx → HTML（PDF 兜底 + 预览）
+├── cli.py               # 单入口，GUI 与未来插件壳共用
+└── ui/                  # pywebview 壳 + 单页 HTML
+```
+
+约束：`core` 不 import `ui`，也不 import `webview`。
+
+---
+
+## 背景图说明
+
+默认背景图来自网络，仅作界面演示，**版权归原作者所有**。如果你要 fork 或再分发，请替换 `src/docx_naturalizer/ui/web/assets/bg-default.jpg` 为自己的素材（或 CC0 图片），并保留 `LICENSE`。
+
+---
+
+## 贡献
+
+欢迎 issue 和 PR。特别需要：
+
+- **真实论文样本**（脱敏后）用来校准规则——目前只用一份自造样本验证过；
+- 学科差异（理工 / 人文 / 法学）的套话词表；
+- 中文断句的边界 case。
+
+---
+
+## 许可证
+
+[MIT](LICENSE)。第三方依赖：python-docx（MIT）、lxml（BSD）、pywebview（BSD）、pythonnet（MIT）、PyInstaller（GPL with exception）。

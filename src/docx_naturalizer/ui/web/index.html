@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9rain</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:rgba(255,255,255,.90); --ink:#14161a; --muted:#5b6472;
+    --line:rgba(214,219,226,.9); --accent:#2f6df6; --accent-soft:rgba(234,240,255,.9);
+    --ok:#0f9d58; --warn:#b45309; --danger:#c0392b;
+    --radius:12px;
+    --bg-image: __BG_CSS__;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; color:var(--ink);
+    font:14px/1.65 "Microsoft YaHei","Segoe UI",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    background-color:var(--bg);
+    background-image:var(--bg-image);
+    background-position:center center;
+    background-size:cover;
+    background-attachment:fixed;
+    background-repeat:no-repeat;
+    overflow-x:hidden;
+  }
+  .bg-mask{
+    position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:linear-gradient(180deg, rgba(250,251,253,.60), rgba(247,248,251,.76));
+  }
+  .wrap{position:relative; z-index:1; width:100%; max-width:980px; margin:0 auto; padding:26px 24px 40px; box-sizing:border-box}
+  header{display:flex; align-items:center; gap:12px; margin-bottom:6px}
+  h1{font-size:20px; margin:0; letter-spacing:.3px}
+  .brand{font-weight:800; letter-spacing:.5px; text-shadow:0 1px 3px rgba(255,255,255,.95)}
+  .ver{color:var(--muted); font-size:12px; text-shadow:0 1px 3px rgba(255,255,255,.95)}
+  .spacer{flex:1}
+  .bgctl{display:flex; gap:6px}
+  .bgctl button{padding:5px 10px; font-size:12px; border-radius:8px}
+  .notice{
+    margin:12px 0 18px; padding:10px 14px; border-radius:10px;
+    background:rgba(255,248,230,.92); border:1px solid #f3e0ae; color:#7a5a12; font-size:13px;
+  }
+  .notice b{color:#6b4c0d}
+
+  #dropzone{
+    border:2px dashed rgba(180,190,202,.9); border-radius:var(--radius);
+    background:var(--panel); backdrop-filter:blur(2px);
+    padding:34px 20px; text-align:center; cursor:pointer; transition:.15s;
+  }
+  #dropzone:hover, #dropzone.hot{border-color:var(--accent); background:var(--accent-soft)}
+  #dropzone .big{font-size:16px; font-weight:600}
+  #dropzone .sub{color:var(--muted); font-size:13px; margin-top:6px}
+  #dropzone .file{margin-top:10px; font-weight:600; color:var(--accent); word-break:break-all}
+
+  .row{display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:18px}
+  .field{display:flex; flex-direction:column; gap:4px; min-width:150px}
+  .field label{font-size:12px; color:var(--muted)}
+  select{
+    padding:7px 10px; border-radius:8px; border:1px solid var(--line);
+    background:var(--panel); font:inherit; color:inherit;
+  }
+  button{
+    font:inherit; padding:9px 18px; border-radius:9px; border:1px solid var(--line);
+    background:var(--panel); cursor:pointer; transition:.15s; color:inherit;
+  }
+  button:hover{border-color:#b9c3d1}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+  button.primary:disabled{opacity:.5; cursor:default}
+  button.ghost{background:rgba(255,255,255,.7)}
+  .grow{flex:1}
+
+  section.panel{
+    margin-top:20px; background:var(--panel); border:1px solid var(--line);
+    border-radius:var(--radius); padding:18px 20px;
+    backdrop-filter:blur(3px);
+  }
+  section.panel.hidden{display:none}
+  h2{font-size:14px; margin:0 0 12px; color:var(--muted); font-weight:600; letter-spacing:.3px}
+
+  .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px}
+  .stat{border:1px solid var(--line); border-radius:10px; padding:11px 13px; background:rgba(255,255,255,.55)}
+  .stat .k{font-size:12px; color:var(--muted)}
+  .stat .v{font-size:19px; font-weight:700; margin-top:2px; font-variant-numeric:tabular-nums}
+  .stat .d{font-size:12px; margin-top:2px}
+  .up{color:var(--ok)} .down{color:var(--danger)} .flat{color:var(--muted)}
+
+  .verdict{margin:14px 0 0; padding-left:18px; color:#333}
+  .verdict li{margin:4px 0}
+
+  .para{border-top:1px solid var(--line); padding:11px 0; display:flex; gap:12px}
+  .para:first-child{border-top:0}
+  .para .idx{color:var(--muted); font-size:12px; min-width:44px; font-variant-numeric:tabular-nums}
+  .para .body{flex:1; min-width:0}
+  .tag{
+    display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px;
+    background:var(--accent-soft); color:#2b55b8; margin:0 6px 4px 0;
+  }
+  .muted{color:var(--muted); font-size:12px}
+  .err{color:var(--danger); white-space:pre-wrap; font-size:13px}
+  .spin{
+    width:16px;height:16px;border:2px solid #cbd5e1;border-top-color:var(--accent);
+    border-radius:50%;display:inline-block;vertical-align:-3px;margin-right:8px;
+    animation:sp .8s linear infinite;
+  }
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="bg-mask"></div>
+<div class="wrap">
+  <header>
+    <h1><span class="brand">9rain</span></h1>
+    <span class="ver">离线 · 规则引擎 · 修订模式</span>
+    <span class="spacer"></span>
+    <div class="bgctl">
+      <button id="bgPick" title="选择一张图片作为背景">更换背景</button>
+      <button id="bgDefault" title="使用默认背景">默认</button>
+      <button id="bgNone" title="关闭背景图">无</button>
+    </div>
+  </header>
+
+  <div class="notice">
+    <b>请对内容原创性负责。</b>本工具只做格式规范化与写作自然度调整，不承诺、也不试图规避任何查重或 AIGC 检测；
+    改写结果以 Word 修订标记给出，请逐段确认后再接受。请遵守你所在学校与机构的学术规范。
+  </div>
+
+  <div id="dropzone">
+    <div class="big">把 .docx 拖到这里，或点击选择文件</div>
+    <div class="sub">也可以直接把文件拖到本程序的 exe 图标上</div>
+    <div class="file" id="filename"></div>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="level">改写强度</label>
+      <select id="level">
+        <option value="conservative">保守（只删不改）</option>
+        <option value="standard" selected>标准</option>
+        <option value="aggressive">激进（初稿可用）</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="mode">输出方式</label>
+      <select id="mode">
+        <option value="revision" selected>修订模式（推荐）</option>
+        <option value="clean">直接改写（无标记）</option>
+      </select>
+    </div>
+    <div class="grow"></div>
+    <button class="primary" id="run" disabled>开始处理</button>
+  </div>
+
+  <section class="panel hidden" id="analysisPanel">
+    <h2>体检结果</h2>
+    <div class="stats" id="analysisStats"></div>
+    <ul class="verdict" id="verdict"></ul>
+  </section>
+
+  <section class="panel hidden" id="resultPanel">
+    <h2>处理结果</h2>
+    <div class="stats" id="resultStats"></div>
+    <div class="row">
+      <button class="ghost" id="openOut">打开输出文件</button>
+      <button class="ghost" id="revealOut">在文件夹中显示</button>
+      <button class="ghost" id="toPdf">导出 PDF</button>
+      <span class="muted" id="pdfNote"></span>
+    </div>
+    <div id="paraList" style="margin-top:14px"></div>
+  </section>
+
+  <section class="panel hidden" id="errorPanel">
+    <h2>出错了</h2>
+    <div class="err" id="errorText"></div>
+  </section>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const state = { path: null, output: null, tiers: {} };
+
+function applyBg(uri) {
+  document.documentElement.style.setProperty("--bg-image", uri ? `url("${uri}")` : "none");
+}
+
+function fmt(n, digits = 2) {
+  if (n === null || n === undefined) return "—";
+  return Number(n).toFixed(digits).replace(/\.?0+$/, "");
+}
+function stat(k, v, d, cls) {
+  return `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>` +
+         (d ? `<div class="d ${cls || "flat"}">${d}</div>` : "") + `</div>`;
+}
+function show(el) { el.classList.remove("hidden"); }
+function hide(el) { el.classList.add("hidden"); }
+function setBusy(on, label) {
+  const btn = $("#run");
+  btn.disabled = on || !state.path;
+  btn.innerHTML = on ? `<span class="spin"></span>${label || "处理中…"}` : "开始处理";
+}
+function fail(err) {
+  hide($("#analysisPanel")); hide($("#resultPanel"));
+  show($("#errorPanel"));
+  $("#errorText").textContent = err;
+}
+
+async function loadFile(path) {
+  if (!path) return;
+  state.path = path;
+  state.output = null;
+  $("#filename").textContent = path;
+  $("#run").disabled = false;
+  hide($("#resultPanel")); hide($("#errorPanel"));
+  try {
+    const res = await window.pywebview.api.inspect(path);
+    if (!res.ok) { fail(res.error); return; }
+    renderAnalysis(res.report, res.tiers);
+  } catch (e) { fail(String(e)); }
+}
+
+function renderAnalysis(report, tiers) {
+  state.tiers = tiers || {};
+  show($("#analysisPanel"));
+  const h = report.health, i = report.issues, kinds = report.kinds || {};
+  $("#analysisStats").innerHTML =
+    stat("段落", report.paragraphs, `正文 ${kinds.body || 0} · 标题 ${(kinds.heading||0)+(kinds.title||0)}`) +
+    stat("句长变异系数", fmt(h.cv, 3), h.cv < 0.4 ? "偏平" : "正常", h.cv < 0.4 ? "down" : "up") +
+    stat("连接词密度", fmt(h.ai_per_kchars, 1), "每千字", "") +
+    stat("Markdown 残留", i.markdown_leaks, "处", i.markdown_leaks ? "down" : "flat") +
+    stat("不可见字符", i.invisible_chars, "个", i.invisible_chars ? "down" : "flat") +
+    stat("软换行", i.soft_line_breaks, "处", i.soft_line_breaks ? "down" : "flat") +
+    stat("空段落", i.empty_paragraphs, `最长连续 ${i.max_consecutive_empty}`, "");
+  $("#verdict").innerHTML = (report.verdict || []).map(t => `<li>${t}</li>`).join("");
+}
+
+async function run() {
+  if (!state.path) return;
+  setBusy(true);
+  hide($("#errorPanel")); hide($("#resultPanel"));
+  try {
+    const res = await window.pywebview.api.run(state.path, $("#mode").value, $("#level").value, null);
+    if (!res.ok) { fail(res.report ? JSON.stringify(res.report.verify, null, 2) : res.error); return; }
+    renderResult(res.report);
+  } catch (e) { fail(String(e)); }
+  finally { setBusy(false); }
+}
+
+function renderResult(report) {
+  state.output = report.output;
+  show($("#resultPanel"));
+  const hb = report.health.before, ha = report.health.after, f = report.format || {};
+  const delta = (a, b, goodUp) => {
+    const d = b - a;
+    if (Math.abs(d) < 1e-9) return "持平";
+    const cls = (d > 0) === goodUp ? "up" : "down";
+    return `<span class="${cls}">${d > 0 ? "+" : ""}${fmt(d, 2)}</span>`;
+  };
+  $("#resultStats").innerHTML =
+    stat("改写段落", report.rewritten_count, `共 ${report.paragraphs.length} 段`) +
+    stat("修订标记", report.revision.insertions, `${report.revision.deletions} 处删除`, "") +
+    stat("句长变异系数", fmt(ha.cv, 3), delta(hb.cv, ha.cv, true), "") +
+    stat("连接词密度", fmt(ha.ai_per_kchars, 1), delta(hb.ai_per_kchars, ha.ai_per_kchars, false), "") +
+    stat("不可见字符", f.invisible_removed || 0, "已清理", "") +
+    stat("Markdown", f.markdown_stripped || 0, "已剥离", "") +
+    stat("软换行", f.soft_breaks_collapsed || 0, "已合并", "");
+
+  const list = report.paragraphs.filter(p => p.rewritten);
+  $("#paraList").innerHTML = list.length
+    ? list.map(p => `<div class="para"><div class="idx">#${p.index}</div><div class="body">${
+        p.changes.map(c => `<span class="tag">${c.detail}</span>`).join("")}</div></div>`).join("")
+    : `<div class="muted">没有可改写的正文段落（可能都已受保护，或文本过短）。</div>`;
+
+  const t = state.tiers || {};
+  $("#pdfNote").textContent = t.word ? "将使用 Word 引擎"
+    : t.libreoffice ? "将使用 LibreOffice 引擎" : "将使用浏览器引擎（简化版式）";
+}
+
+// ---- background ----
+async function pickBg() {
+  const r = await window.pywebview.api.pick_background();
+  if (r.ok && r.background) applyBg(r.background);
+  else if (r.error) { const n = $("#pdfNote"); if (n) n.textContent = r.error; }
+}
+async function setBg(kind) {
+  const r = await window.pywebview.api.set_background(kind);
+  if (r.ok) applyBg(r.background);
+}
+
+// ---- wiring ----
+const dz = $("#dropzone");
+dz.addEventListener("click", async () => {
+  const res = await window.pywebview.api.pick();
+  if (res.ok && res.path) loadFile(res.path);
+});
+dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("hot"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("hot"));
+dz.addEventListener("drop", async (e) => {
+  e.preventDefault(); dz.classList.remove("hot");
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f && f.pywebviewFullPath) { loadFile(f.pywebviewFullPath); return; }
+  const res = await window.pywebview.api.pick();
+  if (res.ok && res.path) loadFile(res.path);
+});
+
+window.__dnDrop = (p) => loadFile(p);
+$("#run").addEventListener("click", run);
+$("#openOut").addEventListener("click", () => state.output && window.pywebview.api.open_output(state.output));
+$("#revealOut").addEventListener("click", () => state.output && window.pywebview.api.reveal(state.output));
+$("#toPdf").addEventListener("click", async () => {
+  if (!state.output) return;
+  $("#pdfNote").textContent = "正在导出 PDF…";
+  const res = await window.pywebview.api.make_pdf(state.output);
+  $("#pdfNote").textContent = res.ok ? `已导出（${res.detail}）：${res.path}` : `失败：${res.detail || res.error}`;
+});
+$("#bgPick").addEventListener("click", pickBg);
+$("#bgDefault").addEventListener("click", () => setBg("default"));
+$("#bgNone").addEventListener("click", () => setBg("none"));
+
+window.addEventListener("pywebviewready", async () => {
+  const init = await window.pywebview.api.initial();
+  state.tiers = init.tiers || {};
+  if (init.background) applyBg(init.background);
+  if (init.settings) {
+    if (init.settings.level) $("#level").value = init.settings.level;
+    if (init.settings.mode) $("#mode").value = init.settings.mode;
+  }
+  if (init.path) loadFile(init.path);
+});
+</script>
+</body>
+</html>
