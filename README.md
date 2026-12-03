@@ -175,9 +175,9 @@ src/docx_naturalizer/
 
 ---
 
-## 背景图说明
+## 素材版权说明
 
-默认背景图来自网络，仅作界面演示，**版权归原作者所有**。如果你要 fork 或再分发，请替换 `src/docx_naturalizer/ui/web/assets/bg-default.jpg` 为自己的素材（或 CC0 图片），并保留 `LICENSE`。
+默认背景图（`assets/bg-default.jpg`）与应用图标（`build/icon-src.webp` → `build/icon.ico`）均来自网络，**版权归原作者所有**，仅作界面演示。如果你要 fork 或再分发，请替换为自己的素材（或 CC0 图片），并保留 `LICENSE`。
 
 ---
 
