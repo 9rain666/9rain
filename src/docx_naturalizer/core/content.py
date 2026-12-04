@@ -89,31 +89,79 @@ _MID_FILLERS = (
     re.compile(r"，(?:众所周知|毋庸置疑)[，,]"),
 )
 
-# A fallback split is only safe when the tail reads as a new sentence.  These
-# catch the classic failure: cutting right after a prepositional phrase
-# ("通过对…的对比" + "确定了…") leaves the head dangling.
+# A split is only safe when both halves can stand alone.  Four guards encode
+# the four ways a cut produces a fragment instead of a sentence:
+#   1. a lead-in verb ("研究结果表明"/"他表示") left without its content
+#   2. a subordinate clause ("由于…"/"随着…") left without its main clause
+#   3. one half of a correlative pair ("不仅…而且"/"不是…而是") separated
+#   4. a prepositional phrase ("通过对…的对比") left dangling
 _VERB_START = re.compile(
     r"^(确定|提出|设计|构建|采用|实现|验证|分析|研究|发现|表明|显示|证明|说明|"
-    r"导致|使得|提高|降低|提升|减少|增加|形成|完成|得到|取得)"
+    r"导致|使得|提高|降低|提升|减少|增加|形成|完成|得到|取得|"
+    r"可以|能够|可见|看出|认为|觉得|知道|希望|建议|需要|应当|可能)"
 )
-_PREP_HEAD = re.compile(r"(通过|根据|基于|对于|关于|针对|随着)[^，。]{0,40}$")
+_PREP_HEAD = re.compile(
+    r"(通过|根据|基于|对于|关于|针对|随着|由于|为了|鉴于)[^。]{0,100}$"
+)
 
-# "研究结果表明"/"数据显示" must be followed by its content in the same
-# sentence — cutting there yields "…研究结果表明。" which is not a sentence.
-_LEAD_IN_END = re.compile(r"(表明|显示|发现|指出|说明|证明|认为|提出|强调|证实|揭示|看出|可见)$")
+# "研究结果表明"/"数据显示"/"他表示" must keep their content in the same sentence.
+_LEAD_IN_END = re.compile(
+    r"(表明|显示|发现|指出|说明|证明|认为|提出|强调|证实|揭示|看出|可见|"
+    r"表示|称|写道|问道|坦言|声称|透露|回应)$"
+)
+
+# A subordinate clause that opens the sentence needs its main clause.
+_SUBORDINATE_HEAD = re.compile(r"^(由于|因为|鉴于|既然|随着|为了|尽管|虽然|如果|假如|一旦|当)")
+
+# Correlative pairs must stay in one sentence.  The window is generous because a
+# pair can straddle a long enumeration ("不仅……A、B、C……，而且……").
+_PAIRED_HEAD = re.compile(r"(不仅|不但|不只|并非|不是|之所以|既)[^。]{0,160}$")
+_PAIRED_TAIL = re.compile(r"^(而且|而是|更|还|也|又|是因为)")
+
+# A cut inside quotation marks would produce unmatched quotes on both halves.
+_QUOTE_OPEN = "“‘「『"
+_QUOTE_CLOSE = "”’」』"
+
+
+def _inside_quote(text: str, idx: int) -> bool:
+    depth = 0
+    for ch in text[:idx]:
+        if ch in _QUOTE_OPEN:
+            depth += 1
+        elif ch in _QUOTE_CLOSE and depth > 0:
+            depth -= 1
+    return depth > 0
+
+
+def _would_orphan(head: str, tail: str) -> bool:
+    """True when cutting between head and tail would leave a fragment."""
+    if _LEAD_IN_END.search(head):
+        return True
+    if _SUBORDINATE_HEAD.match(head):
+        return True
+    if _PAIRED_HEAD.search(head) and _PAIRED_TAIL.match(tail):
+        return True
+    if _PREP_HEAD.search(head):
+        return True
+    # Very short head followed by a verb: almost certainly a dangling clause.
+    if _VERB_START.match(tail) and len(head.strip()) <= 10:
+        return True
+    return False
 
 
 def _split_at(seam: str, sentence: str) -> tuple[str, str] | None:
     idx = sentence.find(seam)
     if idx <= 8 or idx >= len(sentence) - 8:
         return None
-    head = sentence[:idx]
-    if _LEAD_IN_END.search(head):
+    if _inside_quote(sentence, idx):
         return None
+    head = sentence[:idx]
     rest = sentence[idx + len(seam):]
     # Keep a leading connective with the *tail*: turning "A，因此B" into "A。B。"
     # silently deletes the causal link, while "A。因此B。" preserves it.
     tail = (seam[1:] if seam.startswith("，") else "") + rest
+    if _would_orphan(head, tail):
+        return None
     head += "。"
     return head, tail
 
@@ -129,16 +177,14 @@ def _comma_fallback(sentence: str, max_len: int) -> tuple[str, str] | None:
         idx = match.start()
         if idx <= 8 or idx >= len(sentence) - 8:
             continue
+        if _inside_quote(sentence, idx):
+            continue
         head = sentence[:idx]
         tail = sentence[idx + 1:]
         # Don't split right before a possessive/"的" continuation.
         if tail.startswith(("的", "地", "得")):
             continue
-        # Don't dangle a prepositional phrase: "通过对…的梳理与对比。" is not a sentence.
-        if _VERB_START.match(tail) and _PREP_HEAD.search(head):
-            continue
-        # Don't orphan a lead-in such as "研究结果表明".
-        if _LEAD_IN_END.search(head):
+        if _would_orphan(head, tail):
             continue
         distance = abs(idx - midpoint)
         if distance < best_distance:

@@ -97,9 +97,21 @@ track changes · OOXML · offline · no-LLM · text naturalization`
 
 ## 快速开始
 
+### 系统要求
+
+| 项目 | 要求 |
+|---|---|
+| 系统 | Windows 10 1903+ / Windows 11 |
+| .NET Framework | **4.8**（Win10 1903+ 与 Win11 系统自带；更老的系统需[手动安装](https://dotnet.microsoft.com/download/dotnet-framework/net48)） |
+| WebView2 Runtime | Win11 自带；Win10 需要装过新版 Edge（绝大多数机器都有） |
+
+> 如果启动时报 `Failed to resolve Python.Runtime.Loader.Initialize` 或看到一屏 traceback：
+> 通常是 **`_internal\pythonnet\runtime\Python.Runtime.dll` 被解压不完整或被杀软截断**（该文件应为 451,584 字节）。
+> 把压缩包加入白名单后**重新解压**即可解决；加白名单不会修复已经损坏的文件。
+
 ### 下载即用（推荐给普通用户）
 
-1. 到 [Releases](../../releases) 下载 `9rain-v0.1.0-win64.zip`
+1. 到 [Releases](../../releases) 下载 `9rain-v0.2.0-win64.zip`
 2. 解压到任意目录（**不要只拷 exe**，它依赖同目录的 `_internal`）
 3. 双击 `9rain.exe`
 

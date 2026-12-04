@@ -96,6 +96,16 @@ def analyze(path: str) -> dict:
             run = 0
     breaks = sum(len(list(v.element.iter(W_BR))) for v in views)
 
+    # Footnotes are never rewritten (the risk outweighs the benefit), but the
+    # user deserves to know they were skipped instead of discovering it later.
+    footnotes = 0
+    if package.has("word/footnotes.xml"):
+        try:
+            notes = package.xml("word/footnotes.xml").iter(qn("w:footnote"))
+            footnotes = sum(1 for n in notes if n.get(qn("w:type")) not in ("separator", "continuationSeparator"))
+        except Exception:
+            footnotes = -1
+
     return {
         "input": os.path.abspath(path),
         "paragraphs": len(views),
@@ -108,12 +118,13 @@ def analyze(path: str) -> dict:
             "max_consecutive_empty": consecutive_empty,
             "soft_line_breaks": breaks,
             "empty_ratio": round(empty / max(1, len(views)), 3),
+            "footnotes": footnotes,
         },
-        "verdict": _verdict(md_hits, invisible, empty, consecutive_empty, breaks, health),
+        "verdict": _verdict(md_hits, invisible, empty, consecutive_empty, breaks, health, footnotes),
     }
 
 
-def _verdict(md: int, inv: int, empty: int, consec: int, breaks: int, h: Health) -> list[str]:
+def _verdict(md: int, inv: int, empty: int, consec: int, breaks: int, h: Health, footnotes: int = 0) -> list[str]:
     notes: list[str] = []
     if md:
         notes.append(f"发现 {md} 处 Markdown 残留（**加粗**、#标题、- 列表等），是最显眼的粘贴痕迹。")
@@ -129,6 +140,10 @@ def _verdict(md: int, inv: int, empty: int, consec: int, breaks: int, h: Health)
         notes.append(f"书面语连接词密度 {h.ai_per_kchars:.1f}/千字 偏高。")
     if h.frames:
         notes.append(f"命中 {h.frames} 个模板化框架句（不仅…而且 / 不是…而是 等）。")
+    if footnotes > 0:
+        notes.append(f"检测到 {footnotes} 条脚注：脚注内容不会被改写（风险高于收益），只做数量校验。")
+    elif footnotes < 0:
+        notes.append("脚注文件解析失败，已跳过脚注处理。")
     if not notes:
         notes.append("未发现明显的格式或句式痕迹。")
     return notes

@@ -186,3 +186,63 @@ def test_reference_entries_are_never_rewritten(hell, tmp_path):
     for para in result.report["paragraphs"]:
         if para["kind"] == "reference":
             assert para["rewritten"] is False
+
+
+# ------------------------------------------------ split-safety regressions
+
+def test_no_split_after_lead_in_verb():
+    text = "研究结果表明，所提出的方法能够有效提升分类准确率。"
+    result = rewrite_paragraph(text, ContentConfig(max_sentence_len=10))
+    assert "研究结果表明。" not in result.text
+
+
+def test_no_split_after_quote_lead_in():
+    text = "公司首席执行官在今天上午召开的内部会议上明确表示，测试计划将推迟到下个季度。"
+    result = rewrite_paragraph(text, ContentConfig(max_sentence_len=10))
+    assert "表示。" not in result.text
+
+
+def test_no_split_on_subordinate_clause():
+    text = "由于近年来极端天气事件发生频率明显上升，各地都在加快推进防灾基础设施建设。"
+    result = rewrite_paragraph(text, ContentConfig(max_sentence_len=10))
+    assert "明显上升。" not in result.text
+
+
+def test_no_split_inside_correlative_pair():
+    text = "这项改革不仅能够提升基层政务服务的整体效率，而且大幅减少了企业和群众办事需要重复提交的材料数量。"
+    result = rewrite_paragraph(text, ContentConfig(max_sentence_len=10))
+    assert "效率。而且" not in result.text
+
+
+def test_no_split_after_prepositional_phrase():
+    text = "本文通过对大量已有工作的梳理与对比，确定了网络结构、训练策略以及数据增强方案。"
+    result = rewrite_paragraph(text, ContentConfig(max_sentence_len=10))
+    assert "对比。" not in result.text
+
+
+def test_no_split_inside_quotation():
+    text = (
+        "公司发言人在季度业绩发布会上郑重表示：“本年度董事会审议通过的既定经营目标与利润分配方案必须按期完成，"
+        "但是具体的推进节奏与资源配置方式可以由各业务团队灵活把握。”"
+    )
+    result = rewrite_paragraph(text, ContentConfig(max_sentence_len=10))
+    assert "按期完成。" not in result.text
+
+
+def test_no_split_when_correlative_pair_is_far_apart():
+    text = (
+        "这项历时三年、投入大量人力物力的重大科研项目不仅需要对现有理论体系进行全面而深入的梳理、"
+        "对海量实验数据进行严格的清洗与交叉验证、对各关键环节的技术路线进行反复而充分的论证与优化，"
+        "而且还需要在成果转化阶段与多家企业开展深度合作。"
+    )
+    result = rewrite_paragraph(text, ContentConfig(max_sentence_len=10))
+    assert "。而且" not in result.text
+
+
+def test_no_split_after_long_prepositional_phrase():
+    text = (
+        "通过在全国十余个省市开展的大规模用户访谈、与三十多位行业资深专家的多轮深度讨论，"
+        "以及对过去五年历史运营数据的系统性回溯分析，我们发现用户的实际需求远比最初设想的要复杂。"
+    )
+    result = rewrite_paragraph(text, ContentConfig(max_sentence_len=10))
+    assert "回溯分析。" not in result.text

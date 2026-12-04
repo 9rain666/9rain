@@ -1,6 +1,6 @@
 [project]
 name = "docx-naturalizer"
-version = "0.1.0"
+version = "0.2.0"
 description = "9rain - offline Chinese AI-text naturalizer for .docx: format cleanup + rule-based rewrite with track changes"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"

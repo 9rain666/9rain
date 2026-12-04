@@ -5,4 +5,4 @@ OOXML parts) and thin shells (``cli`` and ``ui``).  Both shells call the same
 pipeline, so a future plugin or web front-end costs almost nothing.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
