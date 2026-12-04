@@ -65,6 +65,7 @@ _FILLERS = (
     re.compile(r"^(?:值得注意的是|需要注意的是|值得一提的是|不容忽视的是)[，,]\s*"),
     re.compile(r"^(?:不难发现|不难看出|显而易见|毋庸置疑|众所周知)[，,]\s*"),
     re.compile(r"^(?:与此同时|此外|另外|除此之外)[，,]\s*"),
+    re.compile(r"^(?:在当今社会|在当今时代|在当下社会)[，,]\s*"),
 )
 
 # Structural enumerators: kept by default (real papers use them), removable on demand.
@@ -84,6 +85,9 @@ _SEAM = ("；", "，并且", "，同时", "，此外", "，而且", "，因此",
 
 # Mid-sentence parenthetical filler: always redundant, deleting it never loses
 # information and noticeably de-templates the prose.
+# The same openers also appear at a sentence boundary ("…。值得注意的是，").
+# Anchor-^ patterns miss those, and in AI text that is where most of them are.
+_SENT_FILLERS = tuple(re.compile(r"(?<=[。！？])" + rx.pattern[1:]) for rx in _FILLERS)
 _MID_FILLERS = (
     re.compile(r"，(?:值得注意的是|需要注意的是|值得一提的是|不难发现|不难看出|不可否认的是)[，,]"),
     re.compile(r"，(?:众所周知|毋庸置疑)[，,]"),
@@ -254,9 +258,11 @@ def rewrite_paragraph(text: str, cfg: ContentConfig) -> RewriteResult:
             before = body
             for rx in _FILLERS:
                 body = rx.sub("", body, count=1)
+            for rx in _SENT_FILLERS:
+                body = rx.sub("", body)
             if body == before:
                 break
-            changes.append(Change("remove_filler", "删除段首套话", before[:28], body[:28]))
+            changes.append(Change("remove_filler", "删除段首/句首套话", before[:28], body[:28]))
 
     if cfg.remove_enumerators:
         for rx in _ENUMERATORS:

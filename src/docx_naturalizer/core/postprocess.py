@@ -42,6 +42,21 @@ def _restore_enum_commas(text: str, original: str) -> str:
     return out
 
 
+def _strip_openers(text: str) -> str:
+    """The model happily keeps "综上所述" / "在当今社会" — delete them, like rules do."""
+    from .content import _FILLERS, _SENT_FILLERS
+
+    out = text
+    for _ in range(4):
+        before = out
+        for rx in _FILLERS:
+            out = rx.sub("", out, count=1)
+        for rx in _SENT_FILLERS:
+            out = rx.sub("", out)
+        if out == before:
+            break
+    return out
+
 def postprocess(text: str, original: str | None = None) -> str:
     """Fix the deterministic defects of the model output."""
     if not text:
@@ -50,6 +65,7 @@ def postprocess(text: str, original: str | None = None) -> str:
     out = text
     if original:
         out = _restore_enum_commas(out, original)
+        out = _strip_openers(out)
 
     if not original or _USES_SPACING.search(original):
         out = _CN_THEN_LATIN.sub(r"\1 \2", out)

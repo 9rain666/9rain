@@ -275,3 +275,15 @@ def test_postprocess_keeps_document_without_spacing():
     original = "第100轮学习率降为0.1，使用ResNet18。"
     out = postprocess("第100轮学习率降为0.1，使用ResNet18。", original)
     assert "第100轮" in out
+def test_sentence_initial_filler_removed():
+    text = "短视频迅速普及。值得注意的是，它影响了学习专注力。"
+    out = rewrite_paragraph(text, ContentConfig()).text
+    assert "值得注意的是" not in out
+
+
+def test_postprocess_strips_model_kept_openers():
+    original = "综上所述，本文认为该方法有效。在当今社会，这一点很重要。"
+    model_out = "综上所述，本文认为该方法有效。在当今社会，这一点很重要。"
+    out = postprocess(model_out, original)
+    assert "综上所述" not in out
+    assert "在当今社会" not in out
