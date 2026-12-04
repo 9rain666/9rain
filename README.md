@@ -105,9 +105,10 @@ track changes · OOXML · offline · no-LLM · text naturalization`
 | .NET Framework | **4.8**（Win10 1903+ 与 Win11 系统自带；更老的系统需[手动安装](https://dotnet.microsoft.com/download/dotnet-framework/net48)） |
 | WebView2 Runtime | Win11 自带；Win10 需要装过新版 Edge（绝大多数机器都有） |
 
-> 如果启动时报 `Failed to resolve Python.Runtime.Loader.Initialize` 或看到一屏 traceback：
-> 通常是 **`_internal\pythonnet\runtime\Python.Runtime.dll` 被解压不完整或被杀软截断**（该文件应为 451,584 字节）。
-> 把压缩包加入白名单后**重新解压**即可解决；加白名单不会修复已经损坏的文件。
+> **启动失败会自动兜底**：界面组件（pythonnet）加载不了时，程序会自动切换到「兼容模式」
+> ——用 Edge 打开同样的界面，不依赖 .NET。如果兼容模式也起不来，才会弹出错误提示。
+> 那时通常是 `_internal\pythonnet\runtime\Python.Runtime.dll` 被截断（应为 451,584 字节），
+> 把压缩包加白名单后**重新解压**即可；加白名单不会修复已经损坏的文件。
 
 ### 下载即用（推荐给普通用户）
 
