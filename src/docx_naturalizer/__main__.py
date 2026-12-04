@@ -59,11 +59,27 @@ def _preflight() -> tuple[bool, str]:
     return True, ""
 
 
+def _find_docx(argv: list[str]) -> str | None:
+    for arg in argv[1:]:
+        if arg.lower().endswith(".docx") and os.path.isfile(arg):
+            return os.path.abspath(arg)
+    return None
+
+
 def main() -> int:
     if "--selftest" in sys.argv:
         from docx_naturalizer.selftest import run
 
         return run()
+
+    target = _find_docx(sys.argv)
+
+    # ``--compat`` forces the Edge-based UI even when pywebview works; useful
+    # for reproducing field reports without uninstalling anything.
+    if "--compat" in sys.argv:
+        from docx_naturalizer.ui.compat import run as compat_run
+
+        return compat_run(target)
 
     ok, detail = _preflight()
     if not ok:
@@ -73,13 +89,21 @@ def main() -> int:
     try:
         from docx_naturalizer.ui.app import main as gui_main
     except Exception as exc:  # noqa: BLE001
-        _fatal(
-            "9rain 启动失败",
-            "界面组件加载失败：\n"
-            f"{type(exc).__name__}: {exc}\n\n"
-            "这通常意味着 .NET Framework 组件异常，或运行文件被拦截。",
-        )
-        return 1
+        # pywebview / pythonnet is unavailable — run the Edge-based fallback
+        # instead of showing a traceback.
+        try:
+            from docx_naturalizer.ui.compat import run as compat_run
+
+            return compat_run(target)
+        except Exception as exc2:  # noqa: BLE001
+            _fatal(
+                "9rain 启动失败",
+                "界面组件加载失败：\n"
+                f"{type(exc).__name__}: {exc}\n\n"
+                f"兼容模式也启动失败：\n{type(exc2).__name__}: {exc2}\n\n"
+                "这通常意味着 .NET Framework 组件异常，或运行文件被拦截。",
+            )
+            return 1
 
     return gui_main(sys.argv)
 

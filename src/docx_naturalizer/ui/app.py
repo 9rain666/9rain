@@ -23,16 +23,9 @@ import webview
 from ..core import settings
 from ..core.pipeline import Options, analyze, process
 from ..core.pdf import convert, quick_tiers
+from .common import current_bg as _current_bg, read_index as _read_index, to_data_uri as _to_data_uri
 
 APP_TITLE = "9rain · 论文格式清洗与自然化"
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-WEB = os.path.join(HERE, "web")
-INDEX = os.path.join(WEB, "index.html")
-DEFAULT_BG = os.path.join(WEB, "assets", "bg-default.jpg")
-
-_MAX_BG_BYTES = 12 * 1024 * 1024
-_bg_cache: dict[str, str | None] = {}
 
 # pywebview walks every attribute of the js_api object when it injects the
 # bridge, recursing into any non-callable with a __module__.  Keeping a
@@ -41,53 +34,6 @@ _bg_cache: dict[str, str | None] = {}
 # recursion limit) and freezes startup for tens of seconds.  The window lives
 # in a module global instead, and Api only exposes plain data + methods.
 _WINDOW: "webview.Window | None" = None
-
-
-def _to_data_uri(path: str | None) -> str | None:
-    """Read an image and return a data URI, or None when unusable."""
-    if not path or not os.path.isfile(path):
-        return None
-    if path in _bg_cache:
-        return _bg_cache[path]
-    try:
-        if os.path.getsize(path) > _MAX_BG_BYTES:
-            return None
-        mime = mimetypes.guess_type(path)[0] or ""
-        if not mime.startswith("image/"):
-            return None
-        with open(path, "rb") as fh:
-            payload = base64.b64encode(fh.read()).decode("ascii")
-        uri = f"data:{mime};base64,{payload}"
-        _bg_cache[path] = uri
-        return uri
-    except OSError:
-        return None
-
-
-def _default_bg() -> str | None:
-    return _to_data_uri(DEFAULT_BG)
-
-
-def _current_bg() -> str | None:
-    data = settings.load()
-    kind = data.get("background_kind", "default")
-    if kind == "none":
-        return None
-    if kind == "custom":
-        uri = _to_data_uri(data.get("background_path") or "")
-        if uri:
-            return uri
-    return _default_bg()
-
-
-def _read_index() -> str:
-    with open(INDEX, "r", encoding="utf-8") as fh:
-        html = fh.read()
-    bg = _current_bg()
-    # Inline the image as a CSS value so the single-string document has no
-    # relative URLs to resolve (pywebview's html= mode has no base URL).
-    css = f'url("{bg}")' if bg else "none"
-    return html.replace("__BG_CSS__", css)
 
 
 class Api:

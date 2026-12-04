@@ -46,6 +46,11 @@ hiddenimports = [
     "docx.opc",
     "docx.oxml",
     "lxml.etree",
+    # Lazy imports: the compat fallback and the shared UI helpers must be
+    # bundled even though they are only imported when webview is unavailable.
+    "docx_naturalizer.ui.compat",
+    "docx_naturalizer.ui.common",
+    "docx_naturalizer.ui.app",
 ]
 
 excludes = [
