@@ -111,10 +111,19 @@ track changes · OOXML · offline · no-LLM · text naturalization`
 
 ### 下载即用（推荐给普通用户）
 
-1. 到 [Releases](../../releases) 下载 `9rain-v0.2.0-win64.zip`
-2. 解压到任意目录（**不要只拷 exe**，它依赖同目录的 `_internal`）
-3. 双击 `9rain.exe`
+两个版本，按需选：
 
+| 版本 | 体积 | 改写方式 | 适合 |
+|---|---|---|---|
+| **lite** `9rain-v0.2.0-win64.zip` | 14 MB | 规则引擎 | 只想去格式残留、调句式、要快 |
+| **full** `9rain-v0.2.0-full-win64.zip` | 1.1 GB | 规则 + 本地小模型 | 想要更彻底的改写，能接受每篇多花 1–7 分钟 |
+
+1. 解压到任意目录（**不要只拷 exe**，它依赖同目录的 `_internal`）
+2. 双击 `9rain.exe`
+3. full 版在界面里勾选「模型增强」才会调用模型；不勾选时与 lite 相同
+
+> full 版模型跑在 CPU 上：笔记本约 2–4 秒/段，一篇 200 段的论文需要 5–10 分钟。
+> 模型改写会动措辞，**务必逐条看修订**，不满意的直接点拒绝。
 > 未签名 exe 首次运行可能被 SmartScreen 拦一下 → 「更多信息」→「仍要运行」。
 > 杀毒软件偶发误报 `Wacatac` 是 PyInstaller 的启发式误报，可附源码自查。
 
