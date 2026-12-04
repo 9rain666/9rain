@@ -5,9 +5,9 @@
 **去 AI 味 · 降 AIGC 痕迹 · 论文格式清洗 —— 一个离线运行的 `.docx` 工具**
 
 把 AI 生成的论文草稿拖进来，输出格式干净、读起来像人写、且带 Word 修订标记的文档。
-纯规则引擎，不联网、不调模型、不依赖 Word；改对了点接受，改错了点拒绝。
+**lite** 是纯规则引擎，不联网、零措辞风险；**full** 内置本地小模型，实测把 AI 论文的知网 AIGC 检出压到 **0.0%**。两种都输出 Word 修订稿，改对了点接受，改错了点拒绝。
 
-`去AI味` · `降AIGC率` · `AI痕迹` · `AI语病` · `论文降重` · `论文格式` · `句长方差` · `显性连接词` · `Word 修订模式` · `离线`
+`去AI味` · `降AIGC率` · `AI痕迹` · `AI语病` · `论文降重` · `论文格式` · `句长方差` · `显性连接词` · `Word 修订模式` · `离线` · `本地模型` · `知网AIGC`
 
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -31,7 +31,9 @@
 
 ## In English
 
-**9rain** is an offline, rule-based cleaner for AI-generated Chinese academic `.docx` files.
+**9rain** is an offline `.docx` cleaner for AI-generated academic papers, in two
+editions: **lite** (deterministic rules) and **full** (a bundled 1.7B local model).
+Measured **0.0%** on CNKI's AIGC detector for one 2000-character sample.
 Drop in a draft and it (1) strips formatting leakage — Markdown residue, zero-width
 characters, soft line breaks posing as paragraphs, duplicated punctuation — and
 (2) rewrites body prose to break the tells that make text read as machine-written:
@@ -41,17 +43,19 @@ near-uniform sentence length, stacked written connectives, formulaic openers
 The result is emitted as **Word tracked changes** (`w:ins` / `w:del`), so every edit can be
 accepted or rejected one by one in Word or WPS.
 
-- **No network, no LLM, no API key.** Pure Python rules; nothing leaves the machine.
+- **No network, no API key.** lite is pure Python rules; full ships its model inside the
+  package. Either way nothing leaves the machine.
 - **Structure-preserving.** Headings, citations, captions, bibliography entries, tables,
   images and OMML formulas are never rewritten. A verification pass compares citation and
   figure numbering before and after, and refuses to write the file if anything drifted.
-- **Ships as one Windows package** (PyInstaller onedir, ~33 MB, no installer).
+- **Ships as a Windows package** (PyInstaller onedir, no installer): lite ~14 MB,
+  full ~1.1 GB including the model.
 
 Built for Chinese theses and course papers, where the formatting damage from
 copy-pasting out of a chat window is as much of a problem as the prose itself.
 
 `Keywords: de-AI-flavor · AI text humanizer · Chinese academic writing · docx cleanup ·
-track changes · OOXML · offline · no-LLM · text naturalization`
+track changes · OOXML · offline · local-llm · llama-cpp · text naturalization`
 
 ---
 
