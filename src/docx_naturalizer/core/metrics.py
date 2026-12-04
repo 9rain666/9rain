@@ -34,13 +34,23 @@ AI_FRAMES = (
     re.compile(r"一方面.{0,60}?另一方面"),
 )
 
+# English connectives that signal template prose (used only for English text).
+_EN_AI_CONNECTIVES = (
+    "in conclusion", "moreover", "furthermore", "in addition", "additionally",
+    "it is worth noting", "overall", "in today's society", "notably",
+    "last but not least", "first and foremost",
+)
 _CJK = re.compile(r"[\u4e00-\u9fff]")
 _CITATION = re.compile(r"[\[［]\s*\d{1,3}(?:\s*[-,，]\s*\d{1,3})*\s*[\]］]")
 _FIGREF = re.compile(r"(图|表|Figure|Table|Fig\.?)\s*[0-9一二三四五六七八九十]{1,3}([-—.．][0-9]{1,3})?")
 
 
 def split_sentences(text: str) -> list[str]:
-    """Split Chinese prose into sentences, respecting brackets and quotes."""
+    """Split prose into sentences; English text uses its own splitter."""
+    if not _CJK.search(text):
+        from .english import split_sentences as split_en
+
+        return split_en(text)
     sentences: list[str] = []
     buf: list[str] = []
     depth = 0
@@ -87,9 +97,14 @@ def burstiness(lengths: list[int]) -> dict[str, float]:
 
 
 def connective_density(text: str) -> dict[str, float]:
-    chars = max(1, chinese_char_count(text))
+    cjk = chinese_char_count(text)
+    # English has no CJK chars; use word count so the density stays meaningful.
+    chars = cjk if cjk else max(1, len(text.split()))
     ai = sum(text.count(w) for w in AI_CONNECTIVES)
     human = sum(text.count(w) for w in HUMAN_CONNECTIVES)
+    if not cjk:
+        lowered = text.lower()
+        ai = sum(lowered.count(w) for w in _EN_AI_CONNECTIVES)
     return {
         "ai_connectives": ai,
         "human_connectives": human,
@@ -140,7 +155,7 @@ def measure(text: str) -> Health:
     b = burstiness(lengths)
     c = connective_density(text)
     return Health(
-        chars=chinese_char_count(text),
+        chars=chinese_char_count(text) or len(re.sub(r"\s+", "", text)),
         sentences=len(lengths),
         mean_len=b["mean"],
         stdev_len=b["stdev"],

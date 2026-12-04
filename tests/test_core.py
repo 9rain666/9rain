@@ -287,3 +287,35 @@ def test_postprocess_strips_model_kept_openers():
     out = postprocess(model_out, original)
     assert "综上所述" not in out
     assert "在当今社会" not in out
+# ------------------------------------------------ english rules
+
+def test_english_openers_removed():
+    text = "In conclusion, AI matters. It is worth noting that it is useful."
+    out = rewrite_paragraph(text, ContentConfig()).text
+    assert out == "AI matters. It is useful."
+
+
+def test_english_long_sentence_split_at_but():
+    text = (
+        "This approach is simple, but it ignores the fact that the model was trained on a "
+        "narrow dataset, so the results may not generalise to other domains."
+    )
+    out = rewrite_paragraph(text, ContentConfig(max_sentence_len=60)).text
+    assert "simple." in out
+    assert "But it ignores" in out
+
+
+def test_english_abbreviation_does_not_end_a_sentence():
+    from docx_naturalizer.core.english import split_sentences as en_split
+
+    text = "Smith et al. (2020) showed this. It works well."
+    assert len(en_split(text)) == 2
+
+
+def test_english_metrics_are_not_zero():
+    from docx_naturalizer.core.metrics import measure
+
+    h = measure("This is a short sentence. This one is a little bit longer than the first one.")
+    assert h.chars > 0
+    assert h.sentences == 2
+    assert h.cv > 0

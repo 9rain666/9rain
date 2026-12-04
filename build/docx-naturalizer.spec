@@ -53,6 +53,7 @@ hiddenimports = [
     "docx_naturalizer.ui.app",
     "docx_naturalizer.core.local_model",
     "docx_naturalizer.core.postprocess",
+    "docx_naturalizer.core.english",
 ]
 
 excludes = [

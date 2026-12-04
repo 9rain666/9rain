@@ -253,6 +253,32 @@ def rewrite_paragraph(text: str, cfg: ContentConfig) -> RewriteResult:
         leading_indent = m.group(0)
         body = body[len(leading_indent):]
 
+    # English documents take a separate, smaller rule set.  Everything above
+    # (classification, format layer) is language-neutral; the content rules are
+    # not, so route early instead of letting Chinese regexes no-op.
+    from .english import is_english, rewrite as rewrite_en
+
+    if is_english(body):
+        en_body, en_changes = rewrite_en(
+            body, cfg.max_sentence_len if cfg.split_long_sentences else 0
+        )
+        if en_body != body:
+            changes.extend(
+                Change(rule=c["rule"], detail=c["detail"], before=c["before"], after=c["after"])
+                for c in en_changes
+            )
+            if original:
+                delta_chars = abs(len(en_body) - len(original))
+                # English openers are long ("It is worth noting that ") and a
+                # single deletion can exceed 50% of a short paragraph, so the
+                # Chinese absolute budget is far too tight here.
+                limit = max(60, int(len(original) * cfg.length_tolerance))
+                if delta_chars > limit:
+                    return RewriteResult(
+                        text=original, rejected=f"长度变化 {delta_chars} 字超阈值 {limit}"
+                    )
+            body = en_body
+        return RewriteResult(text=leading_indent + body, changes=changes)
     if cfg.remove_fillers:
         for _ in range(4):  # allow stacked openers
             before = body
