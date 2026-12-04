@@ -45,11 +45,25 @@ def _app_dir() -> str:
     )
 
 
+def _candidates(base: str | None = None) -> list[tuple[str, bool]]:
+    """Runtime candidates in preference order: (exe, uses_gpu)."""
+    base = base or _app_dir()
+    out: list[tuple[str, bool]] = []
+    if os.environ.get("DN_FORCE_CPU") != "1":
+        gpu = os.path.join(base, "llama-vulkan", "llama-server.exe")
+        if os.path.isfile(gpu):
+            out.append((gpu, True))
+    cpu = os.path.join(base, "llama", "llama-server.exe")
+    if os.path.isfile(cpu):
+        out.append((cpu, False))
+    return out
+
+
 def find_layout(base: str | None = None) -> tuple[str, str] | None:
     """Return ``(llama_server_exe, gguf_path)`` when the full layout exists."""
     base = base or _app_dir()
-    llama = os.path.join(base, "llama", "llama-server.exe")
-    if not os.path.isfile(llama):
+    candidates = _candidates(base)
+    if not candidates:
         return None
     # packaged layout uses models/; a dev scratch dir may keep the gguf at root
     ggufs = sorted(glob.glob(os.path.join(base, "models", "*.gguf")))
@@ -57,7 +71,7 @@ def find_layout(base: str | None = None) -> tuple[str, str] | None:
         ggufs = sorted(glob.glob(os.path.join(base, "*.gguf")))
     if not ggufs:
         return None
-    return llama, ggufs[0]
+    return candidates[0][0], ggufs[0]
 
 
 def model_available() -> bool:
@@ -76,17 +90,20 @@ def _free_port() -> int:
 class LocalModel:
     """Owns one llama-server subprocess and exposes a rewrite call."""
 
-    def __init__(self, llama_exe: str, model_path: str, threads: int | None = None) -> None:
+    def __init__(self, llama_exe: str, model_path: str, threads: int | None = None,
+                 gpu: bool = False) -> None:
         self.llama_exe = llama_exe
         self.model_path = model_path
         self.threads = threads or max(2, (os.cpu_count() or 4) - 1)
+        self.gpu = gpu
         self.port = 0
         self.proc: subprocess.Popen | None = None
         self.last_error = ""
 
     # -- lifecycle --------------------------------------------------------
-    def start(self, timeout: float = 90.0) -> bool:
+    def start(self, timeout: float | None = None) -> bool:
         self.port = _free_port()
+        timeout = timeout if timeout is not None else (45.0 if self.gpu else 90.0)
         cmd = [
             self.llama_exe,
             "-m", self.model_path,
@@ -96,6 +113,10 @@ class LocalModel:
             "-t", str(self.threads),
             "--no-webui",
         ]
+        if self.gpu:
+            # Offload every layer; llama.cpp falls back to CPU layers if the
+            # model does not fit in VRAM.
+            cmd += ["-ngl", "99"]
         flags = 0
         if os.name == "nt":
             flags = 0x08000000  # CREATE_NO_WINDOW
@@ -182,15 +203,24 @@ def load_default() -> LocalModel | None:
     with _lock:
         if _model is not None:
             return _model
-        layout = find_layout()
-        if not layout:
+        base = _app_dir()
+        candidates = _candidates(base)
+        if not candidates:
             return None
-        model = LocalModel(*layout)
-        if not model.start():
+        ggufs = sorted(glob.glob(os.path.join(base, "models", "*.gguf")))
+        if not ggufs:
+            ggufs = sorted(glob.glob(os.path.join(base, "*.gguf")))
+        if not ggufs:
+            return None
+        # Try the GPU runtime first; fall back to CPU when it cannot start
+        # (no Vulkan driver, driver crash, out of VRAM for the context, ...).
+        for exe, uses_gpu in candidates:
+            model = LocalModel(exe, ggufs[0], gpu=uses_gpu)
+            if model.start():
+                _model = model
+                return model
             _last_error = model.last_error or "模型启动失败"
-            return None
-        _model = model
-        return model
+        return None
 
 
 def last_error() -> str:

@@ -177,6 +177,7 @@ def process(path: str, output_path: str | None = None, opts: Options | None = No
     rejected: list[str] = []
 
     model = None
+    model_gpu = False
     model_error = ""
     if opts.use_model:
         try:
@@ -185,6 +186,8 @@ def process(path: str, output_path: str | None = None, opts: Options | None = No
             model = load_default()
             if model is None:
                 model_error = last_error() or "模型不可用（未找到模型文件）"
+            else:
+                model_gpu = bool(getattr(model, "gpu", False))
         except Exception as exc:  # noqa: BLE001
             model_error = f"{type(exc).__name__}: {exc}"
 
@@ -264,6 +267,7 @@ def process(path: str, output_path: str | None = None, opts: Options | None = No
         "paragraphs": [p.as_dict() for p in paragraph_reports],
         "rewritten_count": sum(1 for p in paragraph_reports if p.rewritten),
         "model_error": model_error,
+        "model_gpu": model_gpu,
         "rejected": rejected,
     }
 
