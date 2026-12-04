@@ -14,6 +14,7 @@ from typing import Literal
 from .classify import FROZEN_KINDS, Kind, StyleMap, assign_kinds
 from .content import ContentConfig, rewrite_paragraph
 from .postprocess import postprocess
+from .shaping import shape
 from .format import FormatConfig, FormatStats, apply_format, strip_markdown
 from .metrics import Health, measure, split_sentences
 from .model import ParagraphView, parse_paragraph
@@ -200,7 +201,7 @@ def process(path: str, output_path: str | None = None, opts: Options | None = No
                     if model is not None:
                         raw = model.rewrite(old)
                         if raw:
-                            candidate = postprocess(raw, old)
+                            candidate = shape(postprocess(raw, old))
                             rep.changes.append({"rule": "model_rewrite", "detail": "模型改写"})
                         else:
                             rep.note = model.last_error or "模型无输出"

@@ -54,6 +54,7 @@ hiddenimports = [
     "docx_naturalizer.core.local_model",
     "docx_naturalizer.core.postprocess",
     "docx_naturalizer.core.english",
+    "docx_naturalizer.core.shaping",
 ]
 
 excludes = [

@@ -65,7 +65,7 @@ _FILLERS = (
     re.compile(r"^(?:值得注意的是|需要注意的是|值得一提的是|不容忽视的是)[，,]\s*"),
     re.compile(r"^(?:不难发现|不难看出|显而易见|毋庸置疑|众所周知)[，,]\s*"),
     re.compile(r"^(?:与此同时|此外|另外|除此之外)[，,]\s*"),
-    re.compile(r"^(?:在当今社会|在当今时代|在当下社会)[，,]\s*"),
+    re.compile(r"^(?:在当今社会(?:中)?|在当今时代|在当下社会)[，,]\s*"),
 )
 
 # Structural enumerators: kept by default (real papers use them), removable on demand.

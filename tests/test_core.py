@@ -251,11 +251,12 @@ def test_no_split_after_long_prepositional_phrase():
 
 # ------------------------------------------------ model post-processing
 
-def test_postprocess_restores_enum_comma_from_original():
-    original = "首先，图像分类是基础。最后，总结一下。"
-    model_out = "首先图像分类是基础。最后总结一下。"
+def test_postprocess_strips_enumerators_in_model_path():
+    original = "首先，图像分类是基础。其次，深度学习很重要。"
+    model_out = "首先，图像分类是基础。其次，深度学习很重要。"
     fixed = postprocess(model_out, original)
-    assert fixed == "首先，图像分类是基础。最后，总结一下。"
+    assert "首先" not in fixed
+    assert "其次" not in fixed
 
 
 def test_postprocess_never_touches_ordinals():

@@ -31,6 +31,15 @@ _SPACE_BEFORE_PUNCT = re.compile(r" ([，。、；：！？）】」』])")
 _SPACE_AFTER_OPEN = re.compile(r"([（【「『]) ")
 
 
+# The 1.7B model keeps these even when told not to.  In the model path we can be
+# aggressive: an enumerator at the start of a paragraph, or the classic
+# "随着…的快速发展，" scaffolding, is pure template and adds nothing.
+# Enumerators that survived mid-paragraph ("…。其次，…").
+_TEMPLATE_MID = re.compile(r"(?<=[。！？])(?:首先|其次|再次|再者|最后|第一|第二|第三|第四|第五)，\s*")
+_TEMPLATE_OPENERS = (
+    re.compile(r"^(?:首先|其次|再次|再者|最后|第一|第二|第三|第四|第五)，\s*"),
+    re.compile(r"^(?:随着|伴随着)[^，。]{2,40}的(?:快速发展|迅速发展|迅猛发展|不断进步|快速普及|日益普及|广泛应用)，\s*"),
+)
 def _restore_enum_commas(text: str, original: str) -> str:
     """Put back the enumerator commas the model dropped, using the original."""
     out = text
@@ -64,7 +73,11 @@ def postprocess(text: str, original: str | None = None) -> str:
 
     out = text
     if original:
-        out = _restore_enum_commas(out, original)
+        # Strip enumerator/template openers first: restoring their commas would
+        # just make them survive the removal ("再次说明" -> "再次，说明").
+        for rx in _TEMPLATE_OPENERS:
+            out = rx.sub("", out, count=1)
+        out = _TEMPLATE_MID.sub("", out)
         out = _strip_openers(out)
 
     if not original or _USES_SPACING.search(original):
