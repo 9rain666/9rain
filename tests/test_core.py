@@ -251,12 +251,27 @@ def test_no_split_after_long_prepositional_phrase():
 
 # ------------------------------------------------ model post-processing
 
-def test_postprocess_restores_enum_comma():
-    assert postprocess("首先图像分类是基础。") == "首先，图像分类是基础。"
-    assert postprocess("最后总结一下。") == "最后，总结一下。"
+def test_postprocess_restores_enum_comma_from_original():
+    original = "首先，图像分类是基础。最后，总结一下。"
+    model_out = "首先图像分类是基础。最后总结一下。"
+    fixed = postprocess(model_out, original)
+    assert fixed == "首先，图像分类是基础。最后，总结一下。"
+
+
+def test_postprocess_never_touches_ordinals():
+    # "第一作者" must not become "第一，作者"
+    original = "第一作者是张三，第三章讨论结果，最后一行是结论。"
+    assert postprocess(original, original) == original
 
 
 def test_postprocess_restores_cn_en_spacing():
-    out = postprocess("使用ResNet-18作为骨干网络，输入图像缩放到32×32。")
+    original = "使用 ResNet-18 作为骨干网络，输入图像缩放到 32×32。"
+    out = postprocess("使用ResNet-18作为骨干网络，输入图像缩放到32×32。", original)
     assert "使用 ResNet-18 作为" in out
     assert "缩放到 32×32" in out
+
+
+def test_postprocess_keeps_document_without_spacing():
+    original = "第100轮学习率降为0.1，使用ResNet18。"
+    out = postprocess("第100轮学习率降为0.1，使用ResNet18。", original)
+    assert "第100轮" in out

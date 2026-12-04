@@ -262,6 +262,10 @@ async function run() {
 function renderResult(report) {
   state.output = report.output;
   show($("#resultPanel"));
+  if (report.model_error) {
+    const note = $("#pdfNote");
+    if (note) note.textContent = "⚠ 模型未启动：" + report.model_error + "（本次为规则改写）";
+  }
 
   const mode = report.mode || "revision";
   const hint = $("#modeHint");

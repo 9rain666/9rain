@@ -176,13 +176,16 @@ def process(path: str, output_path: str | None = None, opts: Options | None = No
     rejected: list[str] = []
 
     model = None
+    model_error = ""
     if opts.use_model:
         try:
-            from .local_model import load_default
+            from .local_model import last_error, load_default
 
             model = load_default()
-        except Exception:  # noqa: BLE001
-            model = None
+            if model is None:
+                model_error = last_error() or "模型不可用（未找到模型文件）"
+        except Exception as exc:  # noqa: BLE001
+            model_error = f"{type(exc).__name__}: {exc}"
 
     try:
         for view in views:
@@ -197,7 +200,7 @@ def process(path: str, output_path: str | None = None, opts: Options | None = No
                     if model is not None:
                         raw = model.rewrite(old)
                         if raw:
-                            candidate = postprocess(raw)
+                            candidate = postprocess(raw, old)
                             rep.changes.append({"rule": "model_rewrite", "detail": "模型改写"})
                         else:
                             rep.note = model.last_error or "模型无输出"
@@ -259,6 +262,7 @@ def process(path: str, output_path: str | None = None, opts: Options | None = No
         "health": {"before": health_before.as_dict(), "after": health_after.as_dict()},
         "paragraphs": [p.as_dict() for p in paragraph_reports],
         "rewritten_count": sum(1 for p in paragraph_reports if p.rewritten),
+        "model_error": model_error,
         "rejected": rejected,
     }
 

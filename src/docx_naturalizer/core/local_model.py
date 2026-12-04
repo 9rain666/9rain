@@ -18,6 +18,7 @@ import glob
 import json
 import os
 import socket
+import threading
 import subprocess
 import sys
 import time
@@ -163,21 +164,35 @@ class LocalModel:
 
 
 _model: LocalModel | None = None
+_lock = threading.Lock()
+_last_error = ""
 
 
 def load_default() -> LocalModel | None:
-    """Return a started model, or None when the full layout is not installed."""
-    global _model
-    if _model is not None:
-        return _model
-    layout = find_layout()
-    if not layout:
-        return None
-    model = LocalModel(*layout)
-    if not model.start():
-        return None
-    _model = model
-    return model
+    """Return a started model, or None when the model is absent or broken.
+
+    Serialised with a lock: the UI has two paths (run and the clean-version
+    button) that can both reach this, and two llama-server processes would
+    leak one of them.
+    """
+    global _model, _last_error
+    with _lock:
+        if _model is not None:
+            return _model
+        layout = find_layout()
+        if not layout:
+            return None
+        model = LocalModel(*layout)
+        if not model.start():
+            _last_error = model.last_error or "模型启动失败"
+            return None
+        _model = model
+        return model
+
+
+def last_error() -> str:
+    """Why the last load_default() failed, for surfacing in the UI."""
+    return _last_error
 
 
 def shutdown() -> None:
