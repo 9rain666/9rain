@@ -206,7 +206,20 @@ def main(argv: list[str] | None = None) -> int:
                 break
 
     window.events.loaded += bind_drop
-    webview.start(debug=bool(os.environ.get("DN_DEBUG")))
+
+    # ``webview.start()`` is where pythonnet/WinForms actually load, so this is
+    # the real failure point on machines with a damaged DLL or .NET install.
+    # Fall back to the Edge-based shell instead of surfacing a traceback.
+    try:
+        webview.start(debug=bool(os.environ.get("DN_DEBUG")))
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        try:
+            from .compat import run as compat_run
+
+            return compat_run(_find_docx_argv(argv))
+        except Exception:  # noqa: BLE001
+            raise
     return 0
 
 

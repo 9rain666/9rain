@@ -66,6 +66,12 @@ def _find_docx(argv: list[str]) -> str | None:
     return None
 
 
+def _run_compat(target: str | None) -> int:
+    from docx_naturalizer.ui.compat import run as compat_run
+
+    return compat_run(target)
+
+
 def main() -> int:
     if "--selftest" in sys.argv:
         from docx_naturalizer.selftest import run
@@ -77,24 +83,27 @@ def main() -> int:
     # ``--compat`` forces the Edge-based UI even when pywebview works; useful
     # for reproducing field reports without uninstalling anything.
     if "--compat" in sys.argv:
-        from docx_naturalizer.ui.compat import run as compat_run
+        return _run_compat(target)
 
-        return compat_run(target)
-
+    # A damaged pythonnet DLL only breaks the pywebview shell — the compat
+    # shell needs no pythonnet at all, so take it immediately instead of dying
+    # with a dialog the user cannot act on.
     ok, detail = _preflight()
     if not ok:
-        _fatal("9rain 启动失败", detail)
-        return 1
+        try:
+            return _run_compat(target)
+        except Exception as exc:  # noqa: BLE001
+            _fatal(
+                "9rain 启动失败",
+                detail + f"\n\n兼容模式也启动失败：\n{type(exc).__name__}: {exc}",
+            )
+            return 1
 
     try:
         from docx_naturalizer.ui.app import main as gui_main
     except Exception as exc:  # noqa: BLE001
-        # pywebview / pythonnet is unavailable — run the Edge-based fallback
-        # instead of showing a traceback.
         try:
-            from docx_naturalizer.ui.compat import run as compat_run
-
-            return compat_run(target)
+            return _run_compat(target)
         except Exception as exc2:  # noqa: BLE001
             _fatal(
                 "9rain 启动失败",
