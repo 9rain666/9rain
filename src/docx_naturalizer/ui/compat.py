@@ -26,6 +26,7 @@ from urllib.parse import parse_qs, urlparse
 from ..cli import _content_for
 from ..core import settings
 from ..core.pdf import convert, find_edge, quick_tiers
+from ..core.local_model import model_available
 from ..core.pipeline import Options, analyze, process
 from .common import ASSETS, current_bg, read_index
 
@@ -181,6 +182,7 @@ class Handler(BaseHTTPRequestHandler):
                     "mode": data.get("mode", "revision"),
                 },
                 "background": current_bg(),
+                "model_available": model_available(),
             }
         if path == "/api/inspect":
             return {"ok": True, "report": analyze(body["path"]), "tiers": quick_tiers()}
@@ -221,7 +223,8 @@ class Handler(BaseHTTPRequestHandler):
             stem = os.path.splitext(os.path.basename(path))[0]
             suffix = "_修订" if mode == "revision" else "_清洗"
             out = os.path.join(_downloads(), f"{stem}{suffix}.docx")
-        result = process(path, out, Options(mode=mode, content=_content_for(level)))
+        use_model = bool(body.get("use_model"))
+        result = process(path, out, Options(mode=mode, content=_content_for(level), use_model=use_model))
         return {"ok": result.ok, "report": result.report, "output": result.output_path}
 
 

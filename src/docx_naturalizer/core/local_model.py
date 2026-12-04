@@ -1,0 +1,187 @@
+"""Optional local model backend (the "full" edition).
+
+Ships as: a GGUF model + llama.cpp's ``llama-server.exe`` next to the exe:
+
+    9rain/
+    ├── 9rain.exe
+    ├── _internal/
+    ├── llama/llama-server.exe
+    └── models/qwen3-aigc-Q4_K_M.gguf
+
+Nothing here runs in the lite build — :func:`load_default` returns ``None``
+when the layout is absent, and the pipeline silently stays rule-based.
+"""
+
+from __future__ import annotations
+
+import glob
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+SYSTEM_PROMPT = (
+    "你是中文文本降AIGC改写专家。你的任务是在不改变原意、不增加事实、不删减关键信息的前提下，"
+    "将文本改写为自然、流畅、有个人表达痕迹的人类写作风格。避免模板化和机械重复，句式可适当变化。"
+    "只输出改写后的正文，不要解释。"
+)
+USER_PREFIX = "请将下面文本进行降AIGC改写，保留原意与信息完整性，风格自然、不机械：\n\n"
+
+
+def _app_dir() -> str:
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    # dev fallback: allow pointing at a scratch directory for experiments
+    return os.environ.get("DN_MODEL_DIR") or os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "..", "..", "model-test")
+    )
+
+
+def find_layout(base: str | None = None) -> tuple[str, str] | None:
+    """Return ``(llama_server_exe, gguf_path)`` when the full layout exists."""
+    base = base or _app_dir()
+    llama = os.path.join(base, "llama", "llama-server.exe")
+    if not os.path.isfile(llama):
+        return None
+    # packaged layout uses models/; a dev scratch dir may keep the gguf at root
+    ggufs = sorted(glob.glob(os.path.join(base, "models", "*.gguf")))
+    if not ggufs:
+        ggufs = sorted(glob.glob(os.path.join(base, "*.gguf")))
+    if not ggufs:
+        return None
+    return llama, ggufs[0]
+
+
+def model_available() -> bool:
+    try:
+        return find_layout() is not None
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class LocalModel:
+    """Owns one llama-server subprocess and exposes a rewrite call."""
+
+    def __init__(self, llama_exe: str, model_path: str, threads: int | None = None) -> None:
+        self.llama_exe = llama_exe
+        self.model_path = model_path
+        self.threads = threads or max(2, (os.cpu_count() or 4) - 1)
+        self.port = 0
+        self.proc: subprocess.Popen | None = None
+        self.last_error = ""
+
+    # -- lifecycle --------------------------------------------------------
+    def start(self, timeout: float = 90.0) -> bool:
+        self.port = _free_port()
+        cmd = [
+            self.llama_exe,
+            "-m", self.model_path,
+            "--host", "127.0.0.1",
+            "--port", str(self.port),
+            "-c", "4096",
+            "-t", str(self.threads),
+            "--no-webui",
+        ]
+        flags = 0
+        if os.name == "nt":
+            flags = 0x08000000  # CREATE_NO_WINDOW
+        try:
+            self.proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.DEVNULL, creationflags=flags)
+        except OSError as exc:
+            self.last_error = f"无法启动 llama-server：{exc}"
+            return False
+
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if self.proc.poll() is not None:
+                self.last_error = "llama-server 启动后立即退出（模型文件或运行时可能不完整）"
+                return False
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/health", timeout=2) as r:
+                    if json.loads(r.read().decode("utf-8")).get("status") == "ok":
+                        return True
+            except (urllib.error.URLError, OSError, ValueError):
+                pass
+            time.sleep(1.0)
+        self.last_error = f"llama-server 在 {timeout:.0f}s 内未就绪"
+        self.stop()
+        return False
+
+    def stop(self) -> None:
+        if self.proc and self.proc.poll() is None:
+            try:
+                self.proc.terminate()
+                self.proc.wait(timeout=8)
+            except Exception:  # noqa: BLE001
+                try:
+                    self.proc.kill()
+                except Exception:  # noqa: BLE001
+                    pass
+        self.proc = None
+
+    # -- inference --------------------------------------------------------
+    def rewrite(self, text: str, timeout: float = 180.0) -> str:
+        if not self.proc or self.proc.poll() is not None:
+            return ""
+        body = {
+            "model": "local",
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": USER_PREFIX + text},
+            ],
+            "temperature": 0.8,
+            "top_p": 0.9,
+            "max_tokens": 1200,
+            "stream": False,
+            # Qwen3 keeps thinking on by default; with it on, llama-server puts
+            # the whole rewrite into reasoning_content and leaves content empty.
+            "chat_template_kwargs": {"enable_thinking": False},
+        }
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/v1/chat/completions",
+            data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            return (data["choices"][0]["message"].get("content") or "").strip()
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = f"模型调用失败：{exc}"
+            return ""
+
+
+_model: LocalModel | None = None
+
+
+def load_default() -> LocalModel | None:
+    """Return a started model, or None when the full layout is not installed."""
+    global _model
+    if _model is not None:
+        return _model
+    layout = find_layout()
+    if not layout:
+        return None
+    model = LocalModel(*layout)
+    if not model.start():
+        return None
+    _model = model
+    return model
+
+
+def shutdown() -> None:
+    global _model
+    if _model is not None:
+        _model.stop()
+        _model = None

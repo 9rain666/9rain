@@ -13,6 +13,7 @@ from typing import Literal
 
 from .classify import FROZEN_KINDS, Kind, StyleMap, assign_kinds
 from .content import ContentConfig, rewrite_paragraph
+from .postprocess import postprocess
 from .format import FormatConfig, FormatStats, apply_format, strip_markdown
 from .metrics import Health, measure, split_sentences
 from .model import ParagraphView, parse_paragraph
@@ -29,6 +30,7 @@ class Options:
     revision: RevisionConfig = field(default_factory=RevisionConfig)
     mode: Literal["revision", "clean", "report"] = "revision"
     rewrite: bool = True
+    use_model: bool = False
 
 
 @dataclass
@@ -173,30 +175,71 @@ def process(path: str, output_path: str | None = None, opts: Options | None = No
     paragraph_reports: list[ParagraphReport] = []
     rejected: list[str] = []
 
-    for view in views:
-        rep = ParagraphReport(index=view.index, kind=view.kind, chars=len(view.text))
-        if opts.rewrite and view.kind == Kind.BODY.value and not view.is_frozen:
-            for block in view.blocks:
-                old = block.text
-                if not old.strip() or len(old.strip()) < 8:
-                    continue
-                result = rewrite_paragraph(old, opts.content)
-                if not result.ok:
-                    rep.note = result.rejected
-                    rejected.append(f"段 {view.index}: {result.rejected}")
-                    continue
-                if result.text == old:
-                    continue
-                if paragraph_citation_set(old) != paragraph_citation_set(result.text):
-                    rep.note = "引用编号会变，已跳过"
-                    rejected.append(f"段 {view.index}: 引用编号变化")
-                    continue
-                if writer.replace_block(block, result.text):
-                    rep.rewritten = True
-                    rep.changes.extend(c.as_dict() for c in result.changes)
-        elif view.kind in {k.value for k in FROZEN_KINDS} and view.text.strip():
-            rep.note = "受保护，未改写" if view.kind != Kind.EMPTY.value else ""
-        paragraph_reports.append(rep)
+    model = None
+    if opts.use_model:
+        try:
+            from .local_model import load_default
+
+            model = load_default()
+        except Exception:  # noqa: BLE001
+            model = None
+
+    try:
+        for view in views:
+            rep = ParagraphReport(index=view.index, kind=view.kind, chars=len(view.text))
+            if opts.rewrite and view.kind == Kind.BODY.value and not view.is_frozen:
+                for block in view.blocks:
+                    old = block.text
+                    if not old.strip() or len(old.strip()) < 8:
+                        continue
+
+                    candidate: str | None = None
+                    if model is not None:
+                        raw = model.rewrite(old)
+                        if raw:
+                            candidate = postprocess(raw)
+                            rep.changes.append({"rule": "model_rewrite", "detail": "模型改写"})
+                        else:
+                            rep.note = model.last_error or "模型无输出"
+                            rejected.append(f"段 {view.index}: 模型无输出")
+                            continue
+                    else:
+                        result = rewrite_paragraph(old, opts.content)
+                        if not result.ok:
+                            rep.note = result.rejected
+                            rejected.append(f"段 {view.index}: {result.rejected}")
+                            continue
+                        if result.text == old:
+                            continue
+                        candidate = result.text
+                        rep.changes.extend(c.as_dict() for c in result.changes)
+
+                    if not candidate or candidate == old:
+                        continue
+                    if paragraph_citation_set(old) != paragraph_citation_set(candidate):
+                        rep.note = "引用编号会变，已跳过"
+                        rejected.append(f"段 {view.index}: 引用编号变化")
+                        continue
+                    # The model can drop whole clauses; a large length swing is
+                    # the cheapest signal that it did.
+                    ratio = abs(len(candidate) - len(old)) / max(1, len(old))
+                    if ratio > 0.35:
+                        rep.note = f"改写长度变化 {ratio:.0%}，已跳过"
+                        rejected.append(f"段 {view.index}: 长度变化过大")
+                        continue
+                    if writer.replace_block(block, candidate):
+                        rep.rewritten = True
+            elif view.kind in {k.value for k in FROZEN_KINDS} and view.text.strip():
+                rep.note = "受保护，未改写" if view.kind != Kind.EMPTY.value else ""
+            paragraph_reports.append(rep)
+    finally:
+        if model is not None:
+            try:
+                from .local_model import shutdown
+
+                shutdown()
+            except Exception:  # noqa: BLE001
+                pass
 
     if writer.insertions or writer.deletions:
         package.touch(DOCUMENT)

@@ -12,7 +12,8 @@ from lxml import etree
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from docx_naturalizer.core.classify import Kind, StyleMap, assign_kinds  # noqa: E402
-from docx_naturalizer.core.content import ContentConfig, rewrite_paragraph  # noqa: E402
+from docx_naturalizer.core.content import ContentConfig, rewrite_paragraph
+from docx_naturalizer.core.postprocess import postprocess  # noqa: E402
 from docx_naturalizer.core.format import FormatConfig, FormatStats, clean_text, strip_markdown  # noqa: E402
 from docx_naturalizer.core.metrics import split_sentences  # noqa: E402
 from docx_naturalizer.core.package import DOCUMENT, DocxPackage  # noqa: E402
@@ -246,3 +247,16 @@ def test_no_split_after_long_prepositional_phrase():
     )
     result = rewrite_paragraph(text, ContentConfig(max_sentence_len=10))
     assert "回溯分析。" not in result.text
+
+
+# ------------------------------------------------ model post-processing
+
+def test_postprocess_restores_enum_comma():
+    assert postprocess("首先图像分类是基础。") == "首先，图像分类是基础。"
+    assert postprocess("最后总结一下。") == "最后，总结一下。"
+
+
+def test_postprocess_restores_cn_en_spacing():
+    out = postprocess("使用ResNet-18作为骨干网络，输入图像缩放到32×32。")
+    assert "使用 ResNet-18 作为" in out
+    assert "缩放到 32×32" in out

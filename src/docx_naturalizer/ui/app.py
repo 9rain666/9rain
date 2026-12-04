@@ -35,6 +35,14 @@ APP_TITLE = "9rain · 论文格式清洗与自然化"
 # in a module global instead, and Api only exposes plain data + methods.
 _WINDOW: "webview.Window | None" = None
 
+def _model_available() -> bool:
+    try:
+        from ..core.local_model import find_layout
+
+        return find_layout() is not None
+    except Exception:  # noqa: BLE001
+        return False
+
 
 class Api:
     def __init__(self, initial_path: str | None = None) -> None:
@@ -67,6 +75,7 @@ class Api:
                 "mode": data.get("mode", "revision"),
             },
             background=_current_bg(),
+            model_available=_model_available(),
         )
 
     def pick(self):
@@ -89,7 +98,7 @@ class Api:
         except Exception as exc:  # noqa: BLE001
             return self._err(str(exc))
 
-    def run(self, path: str, mode: str = "revision", level: str = "standard", out: str | None = None, remember: bool = True):
+    def run(self, path: str, mode: str = "revision", level: str = "standard", out: str | None = None, remember: bool = True, use_model: bool = False):
         try:
             from ..cli import _content_for  # reuse the CLI's level presets
 
@@ -97,7 +106,7 @@ class Api:
             # saved default from revision to clean.
             if remember:
                 settings.update(level=level, mode=mode)
-            opts = Options(mode=mode, content=_content_for(level))
+            opts = Options(mode=mode, content=_content_for(level), use_model=use_model)
             result = process(path, out, opts)
             return self._ok(report=result.report, output=result.output_path)
         except Exception as exc:  # noqa: BLE001

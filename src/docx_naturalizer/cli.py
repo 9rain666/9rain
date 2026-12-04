@@ -32,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="改写强度",
     )
     p.add_argument("--no-rewrite", action="store_true", help="只做格式清洗，不改写正文")
+    p.add_argument("--model", action="store_true", help="用本地模型改写（需要 full 版模型文件）")
     p.add_argument("--author", default="docx-naturalizer", help="修订标记中显示的作者名")
     p.add_argument("--cn-en-space", choices=["keep", "remove", "add"], default="keep", help="中英文之间空格策略")
     p.add_argument("--json", action="store_true", help="输出完整 JSON 报告")
@@ -88,6 +89,7 @@ def main(argv: list[str] | None = None) -> int:
         revision=RevisionConfig(author=args.author),
         mode=args.mode,
         rewrite=not args.no_rewrite,
+        use_model=getattr(args, "model", False),
     )
     result = process(args.input, args.out, opts)
     if args.json:

@@ -110,7 +110,9 @@
     animation:sp .8s linear infinite;
   }
   @keyframes sp{to{transform:rotate(360deg)}}
-</style>
+.model-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 13px; color: #34405a; cursor: pointer; user-select: none; }
+.model-toggle.hidden { display: none; }
+.model-toggle input { accent-color: #3b6cf6; width: 15px; height: 15px; }</style>
 </head>
 <body>
 <div class="bg-mask"></div>
@@ -153,6 +155,10 @@
         <option value="clean">直接改写（无标记）</option>
       </select>
     </div>
+    <label class="model-toggle hidden" id="modelToggle" title="用内置小模型改写，比规则改写更彻底，但更慢">
+      <input type="checkbox" id="useModel">
+      <span>模型增强</span>
+    </label>
     <div class="grow"></div>
     <button class="primary" id="run" disabled>开始处理</button>
   </div>
@@ -246,7 +252,7 @@ async function run() {
   setBusy(true);
   hide($("#errorPanel")); hide($("#resultPanel"));
   try {
-    const res = await window.pywebview.api.run(state.path, $("#mode").value, $("#level").value, null);
+    const res = await window.pywebview.api.run(state.path, $("#mode").value, $("#level").value, null, true, $("#useModel").checked);
     if (!res.ok) { fail(res.report ? JSON.stringify(res.report.verify, null, 2) : res.error); return; }
     renderResult(res.report);
   } catch (e) { fail(String(e)); }
@@ -345,7 +351,7 @@ $("#makeClean").addEventListener("click", async () => {
   btn.textContent = "生成中…";
   try {
     const res = await window.pywebview.api.run(
-      state.path, "clean", $("#level").value, null, false
+      state.path, "clean", $("#level").value, null, false, $("#useModel").checked
     );
     if (!res.ok) {
       $("#pdfNote").textContent = res.error ? res.error.split("\n")[0] : "生成失败";
@@ -368,6 +374,7 @@ $("#makeClean").addEventListener("click", async () => {
 
 window.addEventListener("pywebviewready", async () => {
   const init = await window.pywebview.api.initial();
+  if (init && init.model_available) { show($("#modelToggle")); }
   state.tiers = init.tiers || {};
   if (init.background) applyBg(init.background);
   if (init.settings) {
