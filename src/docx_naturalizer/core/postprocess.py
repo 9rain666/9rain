@@ -19,7 +19,7 @@ import re
 _ENUMERATORS = ("首先", "其次", "再次", "最后", "第一", "第二", "第三")
 
 # Chinese <-> Latin/digit boundaries.
-_CN_THEN_LATIN = re.compile(r"([\u4e00-\u9fff])([A-Za-z0-9])")
+_CN_THEN_LATIN = re.compile(r"(?<![图表第卷页章节])([\u4e00-\u9fff])([A-Za-z0-9])")
 _LATIN_THEN_CN = re.compile(r"([A-Za-z0-9])([\u4e00-\u9fff])")
 
 # Does this paragraph use the "使用 ResNet" spacing convention at all?

@@ -175,4 +175,5 @@ def citations(text: str) -> list[str]:
 
 
 def figrefs(text: str) -> list[str]:
-    return [m.group(0) for m in _FIGREF.finditer(text)]
+    # Normalise internal whitespace: "图 1" and "图1" are the same reference.
+    return [re.sub(r"\s+", "", m.group(0)) for m in _FIGREF.finditer(text)]

@@ -320,3 +320,12 @@ def test_english_metrics_are_not_zero():
     assert h.chars > 0
     assert h.sentences == 2
     assert h.cv > 0
+def test_figrefs_ignore_internal_spacing():
+    from docx_naturalizer.core.metrics import figrefs
+
+    assert figrefs("见图1和表 2") == figrefs("见图 1 和表2")
+
+
+def test_postprocess_does_not_space_figure_numbers():
+    out = postprocess("见图1和表2，第3章。", "见图1和表2，第3章。")
+    assert "图1" in out and "表2" in out and "第3章" in out
