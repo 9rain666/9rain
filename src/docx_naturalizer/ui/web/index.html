@@ -377,6 +377,7 @@ $("#makeClean").addEventListener("click", async () => {
 });
 
 window.addEventListener("pywebviewready", async () => {
+  try { await window.pywebview.api.ready(); } catch (e) {}
   const init = await window.pywebview.api.initial();
   if (init && init.model_available) { show($("#modelToggle")); }
   state.tiers = init.tiers || {};

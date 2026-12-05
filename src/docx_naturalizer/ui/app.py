@@ -16,6 +16,7 @@ import mimetypes
 import os
 import subprocess
 import sys
+import threading
 import traceback
 
 import webview
@@ -34,6 +35,7 @@ APP_TITLE = "9rain · 论文格式清洗与自然化"
 # recursion limit) and freezes startup for tens of seconds.  The window lives
 # in a module global instead, and Api only exposes plain data + methods.
 _WINDOW: "webview.Window | None" = None
+_READY = threading.Event()
 
 def _model_available() -> bool:
     try:
@@ -64,6 +66,11 @@ class Api:
         return _WINDOW
 
     # -- exposed to JS ----------------------------------------------------
+    def ready(self):
+        """Heartbeat from the page; a black WebView2 window never sends it."""
+        _READY.set()
+        return self._ok()
+
     def initial(self):
         data = settings.load()
         return self._ok(
@@ -207,19 +214,37 @@ def main(argv: list[str] | None = None) -> int:
 
     window.events.loaded += bind_drop
 
-    # ``webview.start()`` is where pythonnet/WinForms actually load, so this is
-    # the real failure point on machines with a damaged DLL or .NET install.
-    # Fall back to the Edge-based shell instead of surfacing a traceback.
+    # WebView2 can open a window and render nothing (a black window) on some
+    # GPU drivers without raising anything.  The page calls api.ready() once
+    # it has actually rendered; if that never arrives, close the window and
+    # run the Edge-based shell instead.
+    fired = {"v": False}
+
+    def _watchdog():
+        if not _READY.is_set():
+            fired["v"] = True
+            try:
+                window.destroy()
+            except Exception:  # noqa: BLE001
+                pass
+
+    timer = threading.Timer(float(os.environ.get("DN_UI_TIMEOUT", "15")), _watchdog)
+    timer.daemon = True
+    timer.start()
     try:
         webview.start(debug=bool(os.environ.get("DN_DEBUG")))
     except Exception:  # noqa: BLE001
         traceback.print_exc()
-        try:
-            from .compat import run as compat_run
+        from .compat import run as compat_run
 
-            return compat_run(_find_docx_argv(argv))
-        except Exception:  # noqa: BLE001
-            raise
+        return compat_run(_find_docx_argv(argv))
+    finally:
+        timer.cancel()
+
+    if fired["v"]:
+        from .compat import run as compat_run
+
+        return compat_run(_find_docx_argv(argv))
     return 0
 
 
