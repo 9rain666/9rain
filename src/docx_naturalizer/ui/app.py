@@ -115,6 +115,11 @@ class Api:
                 settings.update(level=level, mode=mode)
             opts = Options(mode=mode, content=_content_for(level), use_model=use_model)
             result = process(path, out, opts)
+            if not result.ok:
+                # process() refused to write (verification failed): do NOT wrap
+                # this as ok=True, or the UI overwrites state.output with None
+                # and every output button silently does nothing.
+                return {"ok": False, "report": result.report, "output": None}
             return self._ok(report=result.report, output=result.output_path)
         except Exception as exc:  # noqa: BLE001
             return self._err(f"{exc}\n{traceback.format_exc(limit=2)}")

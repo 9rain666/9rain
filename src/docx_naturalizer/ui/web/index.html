@@ -358,10 +358,13 @@ $("#makeClean").addEventListener("click", async () => {
       state.path, "clean", $("#level").value, null, false, $("#useModel").checked
     );
     if (!res.ok) {
-      $("#pdfNote").textContent = res.error ? res.error.split("\n")[0] : "生成失败";
+      const probs = res.report && res.report.verify && res.report.verify.problems;
+      $("#pdfNote").textContent = probs && probs.length
+        ? "失败：" + probs[0]
+        : (res.error ? res.error.split("\n")[0] : "生成失败");
       return;
     }
-    state.output = res.output;
+    if (res.output) state.output = res.output;
     const hint = $("#modeHint");
     hint.className = "hint";
     hint.innerHTML =
