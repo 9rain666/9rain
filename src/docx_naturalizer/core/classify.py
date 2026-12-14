@@ -184,7 +184,13 @@ def classify(view: ParagraphView, styles: StyleMap) -> Kind:
     # 5. Captions.
     if style and lname.startswith(("caption", "题注")):
         return Kind.CAPTION
-    if _CAPTION.match(text) and len(text) <= 80:
+    # Captions in real theses often carry a source note ("原图：… Fig. 3，PDF p.4[2]")
+    # and run 100-200 characters.  They start with 图/表/Fig + number and do
+    # NOT end with sentence punctuation; body prose that merely starts with a
+    # figure reference does.
+    if _CAPTION.match(text) and (
+        len(text) <= 80 or not text.rstrip().endswith(("。", "！", "？", ".", "!", "?"))
+    ):
         return Kind.CAPTION
 
     # 6. Paragraph containing an unfreezable object but with text around it.

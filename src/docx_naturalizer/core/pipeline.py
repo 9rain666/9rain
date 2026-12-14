@@ -16,7 +16,7 @@ from .content import ContentConfig, rewrite_paragraph
 from .postprocess import postprocess
 from .shaping import shape
 from .format import FormatConfig, FormatStats, apply_format, strip_markdown
-from .metrics import Health, measure, split_sentences
+from .metrics import Health, citations, figrefs, measure, split_sentences
 from .model import ParagraphView, parse_paragraph
 from .package import DOCUMENT, DocxPackage
 from .revision import DirectWriter, RevisionConfig, RevisionWriter
@@ -223,9 +223,13 @@ def process(path: str, output_path: str | None = None, opts: Options | None = No
 
                     if not candidate or candidate == old:
                         continue
-                    if paragraph_citation_set(old) != paragraph_citation_set(candidate):
+                    if sorted(citations(old)) != sorted(citations(candidate)):
                         rep.note = "引用编号会变，已跳过"
                         rejected.append(f"段 {view.index}: 引用编号变化")
+                        continue
+                    if sorted(figrefs(old)) != sorted(figrefs(candidate)):
+                        rep.note = "图表编号会变，已跳过"
+                        rejected.append(f"段 {view.index}: 图表编号变化")
                         continue
                     # The model can drop whole clauses; a large length swing is
                     # the cheapest signal that it did.

@@ -329,3 +329,48 @@ def test_figrefs_ignore_internal_spacing():
 def test_postprocess_does_not_space_figure_numbers():
     out = postprocess("见图1和表2，第3章。", "见图1和表2，第3章。")
     assert "图1" in out and "表2" in out and "第3章" in out
+
+def test_long_caption_with_source_note_is_caption(tmp_path):
+    from docx import Document
+    from docx_naturalizer.core.pipeline import Options, process
+
+    doc = Document()
+    doc.add_paragraph(
+        "图2  Pine HC与RF HC的微观结构与孔结构表征（a,b）HRTEM及结构精修；（c）SAXS平均孔径；"
+        "（d）真密度—闭孔体积关系；（e）BET比表面积与孔径分布。原图：Chen et al., 2026, "
+        "Natl. Sci. Rev., Fig. 3，PDF p.4[2]"
+    )
+    src = tmp_path / "cap.docx"
+    doc.save(str(src))
+    out = tmp_path / "cap-out.docx"
+    result = process(str(src), str(out), Options(mode="revision"))
+    para = result.report["paragraphs"][0]
+    assert para["kind"] == "caption"
+    assert para["rewritten"] is False
+
+
+def test_model_block_skipped_when_figref_changes(monkeypatch, tmp_path):
+    from docx import Document
+    from docx_naturalizer.core import local_model
+    from docx_naturalizer.core.pipeline import Options, process
+
+    doc = Document()
+    doc.add_paragraph("如图1所示，该方法能够显著提升分类准确率，并且在多个数据集上取得了良好效果。")
+    src = tmp_path / "in.docx"
+    doc.save(str(src))
+
+    class FakeModel:
+        gpu = False
+        last_error = ""
+        def rewrite(self, text):
+            return "如图所示，该方法能够显著提升分类准确率，并且在多个数据集上取得了良好效果。"
+
+    monkeypatch.setattr(local_model, "load_default", lambda: FakeModel())
+    monkeypatch.setattr(local_model, "last_error", lambda: "")
+    monkeypatch.setattr(local_model, "shutdown", lambda: None)
+
+    out = tmp_path / "out.docx"
+    result = process(str(src), str(out), Options(mode="clean", use_model=True))
+    assert result.ok
+    assert result.report["rewritten_count"] == 0
+    assert any("图表编号" in x for x in result.report["rejected"])
